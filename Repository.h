@@ -31,7 +31,7 @@ namespace library {
         }
 
         bool remove(int id) {
-            // Ручной перебор вектора (как в ЛР№3)
+            // Ручной перебор вектора
             for (auto it = items.begin(); it != items.end(); ++it) {
                 if ((*it)->getId() == id) {
                     items.erase(it); // Удаляем элемент

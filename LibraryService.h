@@ -4,9 +4,9 @@
 #include <vector>
 #include <memory>
 #include <iomanip> 
-#include <fstream>   // Для работы с файлами (ЛР №2)
-#include <sstream>   // Для парсинга строк при загрузке (ЛР №1)
-#include <algorithm> // Для std::swap
+#include <fstream>   
+#include <sstream>   
+#include <algorithm> 
 #include "Book.h"
 #include "Loan.h"
 #include "Users.h"
@@ -22,7 +22,7 @@ namespace library {
         Repository<Loan>& loanRepo; // Ссылка на репозиторий выдач
         std::vector<std::shared_ptr<User>> users; // Вектор пользователей
 
-        // Ручной поиск пользователя по логину (без лямбд, обычный цикл из ЛР №3)
+        // Ручной поиск пользователя по логину 
         std::shared_ptr<User> findUserByLogin(const std::string& login) {
             for (size_t i = 0; i < users.size(); ++i) {
                 if (users[i]->getLogin() == login) {
@@ -176,11 +176,11 @@ namespace library {
             bookRepo.save();
         }
 
-        // Сортировка книг (пузырьковая, без лямбд, как в старом коде)
+        // Сортировка книг 
         std::vector<std::shared_ptr<Book>> getSortedBooks(int criteria) {
             std::vector<std::shared_ptr<Book>> sorted = bookRepo.getAll(); // Копируем вектор
 
-            // Пузырьковая сортировка (ЛР №3 / старый код)
+            // Пузырьковая сортировка 
             for (size_t i = 0; i < sorted.size() - 1; ++i) {
                 for (size_t j = 0; j < sorted.size() - i - 1; ++j) {
                     bool needSwap = false;
@@ -261,7 +261,7 @@ namespace library {
             }
         }
 
-        // НОВОЕ: Получить историю всех выдач читателя (и возвращенных, и активных)
+        // Получить историю всех выдач читателя (и возвращенных, и активных)
         std::vector<std::shared_ptr<Loan>> getUserHistory(int userId) {
             std::vector<std::shared_ptr<Loan>> result;
             auto& allLoans = loanRepo.getAll();
@@ -308,7 +308,7 @@ namespace library {
             std::ofstream file(filename);
             if (!file.is_open()) throw FileException(filename, "не удалось создать файл");
 
-            // Записываем заголовок таблицы. Разделитель - ';' (удобно для Excel)
+            // Записываем заголовок таблицы. Разделитель - ';' 
             file << "ID;Название;Автор;Жанр;Статус\n";
 
             auto& allBooks = bookRepo.getAll();

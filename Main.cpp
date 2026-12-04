@@ -81,7 +81,6 @@ int main() {
                     ConsoleUI::librarianMenu(service);
                 }
                 else if (choice == 2 && (role == "reader" || role == "admin" || role == "librarian")) {
-                    // Передаем ID текущего пользователя в меню!
                     ConsoleUI::userMenu(service, user->getId());
                 }
                 else {
@@ -103,7 +102,7 @@ int main() {
 
             int id = static_cast<int>(service.getAllUsers().size()) + 2;
 
-            // ИСПРАВЛЕНИЕ: очищаем буфер, чтобы getline не пропустил ввод имени
+            // Очищаем буфер, чтобы getline не пропустил ввод имени
             std::cin.ignore(32767, '\n');
 
             // Используем getline, чтобы можно было вводить имена с пробелами

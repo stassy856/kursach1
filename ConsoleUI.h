@@ -5,7 +5,7 @@
 #include <vector>
 #include <windows.h> // Для консольных функций (цвета, очистка)
 #include <conio.h>   // Для _getch()
-#include <iomanip>   // Для setw (ЛР №1)
+#include <iomanip>
 #include "LibraryService.h"
 
 namespace library {
@@ -84,7 +84,7 @@ namespace library {
             for (size_t i = 0; i < books.size(); ++i) {
                 auto b = books[i];
                 std::cout << std::left << std::setw(5) << b->getId()
-                    << std::setw(30) << b->getTitle().substr(0, 28) // Обрезаем длинные названия
+                    << std::setw(30) << b->getTitle().substr(0, 28)
                     << std::setw(20) << b->getAuthor().substr(0, 18)
                     << std::setw(15) << b->getGenre().substr(0, 13)
                     << std::setw(10) << (b->isAvailable() ? "Свободна" : "Выдана") << "\n";
@@ -99,7 +99,7 @@ namespace library {
                 "Показать все книги",
                 "Поиск книг",
                 "Мои выдачи (на руках)",
-                "История моих выдач", // НОВЫЙ ПУНКТ
+                "История моих выдач",
                 "Выход"
             };
             int choice;
@@ -140,7 +140,7 @@ namespace library {
                     system("pause");
                     break;
                 }
-                case 3: { // НОВЫЙ ПУНКТ: История
+                case 3: { // История
                     clearScreen();
                     std::cout << "=== ИСТОРИЯ ВАШИХ ВЫДАЧ ===\n\n";
                     auto history = service.getUserHistory(userId);
@@ -170,8 +170,8 @@ namespace library {
             std::vector<std::string> items = {
                 "Показать все книги", "Добавить книгу", "Редактировать книгу", "Удалить книгу",
                 "Сортировка книг", "Выдать книгу", "Принять книгу (возврат)", "Список должников",
-                "Экспорт книг в CSV",      // НОВЫЙ ПУНКТ
-                "Экспорт должников в CSV", // НОВЫЙ ПУНКТ
+                "Экспорт книг в CSV",      
+                "Экспорт должников в CSV",
                 "Выход"
             };
             int choice;
@@ -188,7 +188,7 @@ namespace library {
                         clearScreen();
                         int id; std::string title, author, genre; double dep, cost;
                         std::cout << "ID: "; std::cin >> id;
-                        std::cin.ignore(32767, '\n'); // Очистка буфера!
+                        std::cin.ignore(32767, '\n');
                         std::cout << "Название: "; std::getline(std::cin, title);
                         std::cout << "Автор: "; std::getline(std::cin, author);
                         std::cout << "Жанр: "; std::getline(std::cin, genre);
@@ -246,13 +246,13 @@ namespace library {
                         }
                         system("pause"); break;
                     }
-                    case 8: { // НОВЫЙ ПУНКТ: Экспорт книг
+                    case 8: { // Экспорт книг
                         clearScreen();
                         service.exportBooksToCSV("books_export.csv"); // Вызываем метод сервиса
                         std::cout << "Каталог книг успешно экспортирован в файл 'books_export.csv'!\n";
                         system("pause"); break;
                     }
-                    case 9: { // НОВЫЙ ПУНКТ: Экспорт должников
+                    case 9: { // Экспорт должников
                         clearScreen();
                         service.exportOverdueToCSV("overdue_export.csv");
                         std::cout << "Список должников успешно экспортирован в файл 'overdue_export.csv'!\n";
@@ -291,7 +291,7 @@ namespace library {
                         std::string login, password, firstName, lastName;
                         int id = static_cast<int>(service.getAllUsers().size()) + 2;
 
-                        // Ввод имени и фамилии (с пробелами)
+                        // Ввод имени и фамилии
                         std::cout << "Имя: "; std::getline(std::cin, firstName);
                         std::cout << "Фамилия: "; std::getline(std::cin, lastName);
 

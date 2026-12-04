@@ -74,7 +74,7 @@ namespace library {
             return is;
         }
 
-        // Перегрузка сравнения (для сортировки выдач по ID или дате)
+        // Перегрузка сравнения
         bool operator<(const Loan& other) const {
             return this->id < other.id;
         }

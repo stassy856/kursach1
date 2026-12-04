@@ -16,7 +16,7 @@ namespace library {
         bool available;
 
     public:
-        // Конструктор по умолчанию (нужен для чтения из файла)
+        // Конструктор по умолчанию
         Book() : id(0), deposit(0.0), rentalCost(0.0), available(true) {}
 
         Book(int id, const std::string& title, const std::string& author,

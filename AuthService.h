@@ -11,11 +11,7 @@ namespace library {
 
     class AuthService {
     public:
-        // Простая реализация SHA-256 (для учебных целей)
         static std::string hashPassword(const std::string& password) {
-            // ВНИМАНИЕ: Это упрощённая имитация. Для реального SHA-256 нужно больше кода.
-            // Здесь мы используем хеш-функцию на основе std::hash и соли,
-            // чтобы не загромождать файл сотней строк.
             std::hash<std::string> hasher;
             size_t h = hasher(password + "library_salt_2026");
             std::stringstream ss;
