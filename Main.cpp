@@ -5,7 +5,6 @@
 #include <vector>
 #include <string>
 
-// Явно подключаем ВСЕ наши классы
 #include "Exceptions.h"
 #include "Book.h"
 #include "Loan.h"
@@ -18,34 +17,31 @@
 using namespace library;
 
 int main() {
-    // Настройка кодировки для русского языка
     SetConsoleCP(1251);
     SetConsoleOutputCP(1251);
     setlocale(LC_ALL, "rus");
 
-    // 1. Инициализация файлов
     auto& bookRepo = Repository<Book>::getInstance("books.txt");
     auto& loanRepo = Repository<Loan>::getInstance("loans.txt");
 
-    // Загружаем данные из файлов при старте
     bookRepo.load();
     loanRepo.load();
 
-    // 2. Создаем сервис (Facade)
     LibraryService service(bookRepo, loanRepo);
-    service.loadUsers(); // Загружаем пользователей из users.txt
+    service.loadUsers();
+    service.loadRequests();
 
-    // 3. Создаем администратора по умолчанию, если его нет
     bool adminExists = false;
     for (const auto& u : service.getAllUsers()) {
-        if (u->getRole() == "admin") { adminExists = true; break; }
+        if (u->getRole() == "admin") {
+            adminExists = true;
+            break;
+        }
     }
     if (!adminExists) {
-        // ID=1, Имя=Admin, Фамилия=Admin, Логин=admin, Пароль=1234
         service.registerUser(1, "Admin", "Admin", "admin", "1234", "admin");
     }
 
-    // 4. Главное меню
     std::vector<std::string> mainItems = {
         "Вход как Администратор",
         "Вход как Библиотекарь",
@@ -65,10 +61,10 @@ int main() {
 
             std::cout << "Логин: ";
             std::cin >> login;
-            std::cin.ignore(32767, '\n'); // Очищаем буфер после ввода логина
+            std::cin.ignore(32767, '\n');
 
             std::cout << "Пароль: ";
-            password = AuthService::readPassword(); // Ввод со звездочками!
+            password = AuthService::readPassword();
 
             try {
                 auto user = service.authenticate(login, password);
@@ -95,17 +91,13 @@ int main() {
             }
         }
         else if (choice == 3) {
-            // Регистрация только для читателей
             ConsoleUI::clearScreen();
             std::cout << "=== РЕГИСТРАЦИЯ ЧИТАТЕЛЯ ===\n\n";
             std::string login, password, firstName, lastName;
 
-            int id = static_cast<int>(service.getAllUsers().size()) + 2;
+            int id = service.getNextUserId();
 
-            // Очищаем буфер, чтобы getline не пропустил ввод имени
-            std::cin.ignore(32767, '\n');
-
-            // Используем getline, чтобы можно было вводить имена с пробелами
+            // Убрали лишний cin.ignore(), чтобы надпись "Имя:" появлялась сразу
             std::cout << "Имя: ";
             std::getline(std::cin, firstName);
 
@@ -114,7 +106,7 @@ int main() {
 
             std::cout << "Логин: ";
             std::cin >> login;
-            std::cin.ignore(32767, '\n'); // Очищаем буфер после логина
+            std::cin.ignore(32767, '\n');
 
             std::cout << "Пароль: ";
             password = AuthService::readPassword();
@@ -127,15 +119,15 @@ int main() {
                 ConsoleUI::setColor(12, 0);
                 std::cout << "\nОШИБКА: " << e.what() << "\n";
                 ConsoleUI::setColor(15, 0);
-            } 
+            }
             system("pause");
         }
     } while (choice != 4);
 
-    // Сохраняем все изменения перед выходом
     bookRepo.save();
     loanRepo.save();
     service.saveUsers();
+    service.saveRequests();
 
     std::cout << "До свидания!\n";
     return 0;

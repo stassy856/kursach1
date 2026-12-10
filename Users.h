@@ -17,6 +17,8 @@ namespace library {
         virtual ~Person() = default;
 
         int getId() const { return id; }
+        std::string getFirstName() const { return firstName; }
+        std::string getLastName() const { return lastName; }
         virtual void displayInfo() const = 0;
     };
 
@@ -35,7 +37,6 @@ namespace library {
         std::string getPasswordHash() const { return passwordHash; }
         std::string getRole() const { return role; }
 
-        // Методы для сохранения в файл
         virtual void save(std::ostream& os) const {
             os << id << ";" << role << ";" << firstName << ";" << lastName << ";"
                 << login << ";" << passwordHash;

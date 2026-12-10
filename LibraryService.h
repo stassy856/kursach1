@@ -3,10 +3,12 @@
 #include <iostream>
 #include <vector>
 #include <memory>
-#include <iomanip> 
-#include <fstream>   
-#include <sstream>   
-#include <algorithm> 
+#include <iomanip>
+#include <fstream>
+#include <sstream>
+#include <algorithm>
+#include <ctime>
+#include <cctype>
 #include "Book.h"
 #include "Loan.h"
 #include "Users.h"
@@ -16,59 +18,146 @@
 
 namespace library {
 
+    struct BookRequest {
+        int id;
+        int bookId;
+        int readerId;
+        std::string requestDate; // ДД.ММ.ГГГГ
+        std::string dueDate;     // желаемая дата возврата ДД.ММ.ГГГГ
+        std::string status;      // PENDING, APPROVED, REJECTED
+    };
+
     class LibraryService {
     private:
-        Repository<Book>& bookRepo; // Ссылка на репозиторий книг
-        Repository<Loan>& loanRepo; // Ссылка на репозиторий выдач
-        std::vector<std::shared_ptr<User>> users; // Вектор пользователей
+        Repository<Book>& bookRepo;
+        Repository<Loan>& loanRepo;
+        std::vector<std::shared_ptr<User>> users;
+        std::vector<BookRequest> requests;
 
-        // Ручной поиск пользователя по логину 
+        static bool isLeapYear(int year) {
+            return (year % 4 == 0 && year % 100 != 0) || (year % 400 == 0);
+        }
+
+        static int daysInMonth(int month, int year) {
+            switch (month) {
+            case 1: case 3: case 5: case 7: case 8: case 10: case 12:
+                return 31;
+            case 4: case 6: case 9: case 11:
+                return 30;
+            case 2:
+                return isLeapYear(year) ? 29 : 28;
+            default:
+                return 0;
+            }
+        }
+
+        std::string getCurrentDateStr() const {
+            std::time_t now = std::time(nullptr);
+            std::tm localTm = {};
+#if defined(_WIN32)
+            localtime_s(&localTm, &now);
+#else
+            localtime_r(&now, &localTm);
+#endif
+            std::ostringstream oss;
+            oss << std::setfill('0') << std::setw(2) << localTm.tm_mday << "."
+                << std::setfill('0') << std::setw(2) << (localTm.tm_mon + 1) << "."
+                << (localTm.tm_year + 1900);
+            return oss.str();
+        }
+
         std::shared_ptr<User> findUserByLogin(const std::string& login) {
             for (size_t i = 0; i < users.size(); ++i) {
                 if (users[i]->getLogin() == login) {
                     return users[i];
                 }
             }
-            return nullptr; // Если не нашли - возвращаем пустоту
+            return nullptr;
         }
 
     public:
-        // Конструктор класса (принимает ссылки на репозитории)
         LibraryService(Repository<Book>& br, Repository<Loan>& lr)
             : bookRepo(br), loanRepo(lr) {
+        }
+
+        static bool isValidDate(const std::string& date) {
+            if (date.size() != 10) return false;
+            if (date[2] != '.' || date[5] != '.') return false;
+
+            for (size_t i = 0; i < date.size(); ++i) {
+                if (i == 2 || i == 5) continue;
+                unsigned char ch = static_cast<unsigned char>(date[i]);
+                if (!std::isdigit(ch)) return false;
+            }
+
+            int day = std::stoi(date.substr(0, 2));
+            int month = std::stoi(date.substr(3, 2));
+            int year = std::stoi(date.substr(6, 4));
+
+            if (year < 1900 || year > 2100) return false;
+            if (month < 1 || month > 12) return false;
+
+            int maxDay = daysInMonth(month, year);
+            if (day < 1 || day > maxDay) return false;
+
+            return true;
         }
 
         // =========================================================================
         // БЛОК РАБОТЫ С ПОЛЬЗОВАТЕЛЯМИ
         // =========================================================================
 
-        // Сохранение всех пользователей в файл users.txt
+        int getNextUserId() const {
+            int maxId = 0;
+            for (size_t i = 0; i < users.size(); ++i) {
+                if (users[i]->getId() > maxId) {
+                    maxId = users[i]->getId();
+                }
+            }
+            return maxId + 1;
+        }
+
+        std::shared_ptr<User> findUserById(int id) const {
+            for (size_t i = 0; i < users.size(); ++i) {
+                if (users[i]->getId() == id) {
+                    return users[i];
+                }
+            }
+            return nullptr;
+        }
+
+        std::string getReaderDisplayInfo(int readerId) const {
+            auto user = findUserById(readerId);
+            if (user == nullptr) {
+                return "ID: " + std::to_string(readerId) + " (удалён)";
+            }
+            return user->getLastName() + " " + user->getFirstName() +
+                " (" + user->getLogin() + ", ID: " + std::to_string(readerId) + ")";
+        }
+
         void saveUsers() {
-            std::ofstream file("users.txt"); // Открываем файл для записи (ЛР №2)
+            std::ofstream file("users.txt");
             if (!file.is_open()) throw FileException("users.txt", "не удалось открыть для записи");
 
             for (size_t i = 0; i < users.size(); ++i) {
-                users[i]->save(file); // Вызываем метод save() у каждого пользователя (полиморфизм)
-                file << "\n";         // Разделяем записи новой строкой
+                users[i]->save(file);
+                file << "\n";
             }
-            file.close(); // Закрываем файл
+            file.close();
         }
 
-        // Загрузка пользователей из файла users.txt
         void loadUsers() {
-            std::ifstream file("users.txt"); // Открываем файл для чтения
-            if (!file.is_open()) return;     // Если файла нет - просто выходим
+            std::ifstream file("users.txt");
+            if (!file.is_open()) return;
 
-            users.clear(); // Очищаем текущий список
+            users.clear();
             std::string line;
-            // Читаем файл построчно (ЛР №2)
             while (std::getline(file, line)) {
-                if (line.empty()) continue; // Пропускаем пустые строки
+                if (line.empty()) continue;
 
-                std::stringstream ss(line); // Создаем поток для разбиения строки
+                std::stringstream ss(line);
                 std::string idStr, role, first, last, login, hash;
 
-                // Разбиваем строку по разделителю ';'
                 std::getline(ss, idStr, ';');
                 std::getline(ss, role, ';');
                 std::getline(ss, first, ';');
@@ -76,9 +165,9 @@ namespace library {
                 std::getline(ss, login, ';');
                 std::getline(ss, hash, ';');
 
-                int id = std::stoi(idStr); // Преобразуем строку в число
+                if (idStr.empty()) continue;
+                int id = std::stoi(idStr);
 
-                // Создаем объект нужного класса в зависимости от роли
                 if (role == "admin") users.push_back(std::make_shared<Admin>(id, first, last, login, hash));
                 else if (role == "librarian") users.push_back(std::make_shared<Librarian>(id, first, last, login, hash));
                 else users.push_back(std::make_shared<Reader>(id, first, last, login, hash));
@@ -86,19 +175,15 @@ namespace library {
             file.close();
         }
 
-        // Регистрация нового пользователя
         void registerUser(int id, const std::string& first, const std::string& last,
             const std::string& login, const std::string& password,
             const std::string& role = "reader") {
-            // Проверка на уникальность логина
             if (findUserByLogin(login) != nullptr) {
                 throw ValidationException("Пользователь с таким логином уже существует!");
             }
 
-            // Хеширование пароля перед сохранением (безопасность)
             std::string hash = AuthService::hashPassword(password);
 
-            // Создаем объект в зависимости от роли
             if (role == "admin") {
                 users.push_back(std::make_shared<Admin>(id, first, last, login, hash));
             }
@@ -108,106 +193,114 @@ namespace library {
             else {
                 users.push_back(std::make_shared<Reader>(id, first, last, login, hash));
             }
-            saveUsers(); // Сразу сохраняем изменения в файл
+            saveUsers();
         }
 
-        // Удаление пользователя по ID
         void deleteUser(int id) {
-            if (id == 1) { // Защита главного администратора
+            if (id == 1) {
                 throw OperationException("Нельзя удалить главного администратора!");
             }
 
-            // Ищем пользователя через итератор (ЛР №3)
+            const auto& allLoans = loanRepo.getAll();
+            for (size_t i = 0; i < allLoans.size(); ++i) {
+                if (allLoans[i]->getReaderId() == id && !allLoans[i]->isReturned()) {
+                    throw OperationException("Нельзя удалить пользователя, у которого есть активные выдачи!");
+                }
+            }
+
             for (auto it = users.begin(); it != users.end(); ++it) {
                 if ((*it)->getId() == id) {
-                    users.erase(it); // Удаляем из вектора
-                    saveUsers();     // Сохраняем файл
+                    users.erase(it);
+                    saveUsers();
                     return;
                 }
             }
             throw NotFoundException("Пользователь с таким ID не найден!");
         }
 
-        // Авторизация (проверка логина и пароля)
         std::shared_ptr<User> authenticate(const std::string& login, const std::string& password) {
             auto user = findUserByLogin(login);
-            // Если пользователь найден И хеш введенного пароля совпадает с сохраненным
             if (user != nullptr && AuthService::verifyPassword(password, user->getPasswordHash())) {
-                return user; // Возвращаем пользователя
+                return user;
             }
-            throw AuthException("Неверный логин или пароль!"); // Иначе ошибка
+            throw AuthException("Неверный логин или пароль!");
         }
 
-        // Получить список всех пользователей (для вывода)
         const std::vector<std::shared_ptr<User>>& getAllUsers() const { return users; }
 
         // =========================================================================
         // БЛОК РАБОТЫ С КНИГАМИ
         // =========================================================================
 
-        // Добавление книги
         void addBook(const Book& book) {
             if (bookRepo.findById(book.getId()) != nullptr) {
                 throw ValidationException("Книга с таким ID уже существует!");
             }
-            bookRepo.add(std::make_shared<Book>(book)); // Создаем умный указатель и добавляем
-            bookRepo.save(); // Сохраняем в файл
+            bookRepo.add(std::make_shared<Book>(book));
+            bookRepo.save();
         }
 
-        // Удаление книги
         void removeBook(int id) {
+            auto book = bookRepo.findById(id);
+            if (book == nullptr) {
+                throw NotFoundException("Книга с ID " + std::to_string(id) + " не найдена!");
+            }
+
+            const auto& allLoans = loanRepo.getAll();
+            for (size_t i = 0; i < allLoans.size(); ++i) {
+                if (allLoans[i]->getBookId() == id && !allLoans[i]->isReturned()) {
+                    throw OperationException("Нельзя удалить книгу, которая сейчас выдана!");
+                }
+            }
+
             if (!bookRepo.remove(id)) {
-                throw NotFoundException("Книга с ID " + std::to_string(id));
+                throw NotFoundException("Книга с ID " + std::to_string(id) + " не найдена!");
             }
             bookRepo.save();
         }
 
-        // Редактирование книги
         void editBook(int id, const Book& newData) {
             auto book = bookRepo.findById(id);
             if (book == nullptr) {
                 throw NotFoundException("Книга с ID " + std::to_string(id) + " не найдена!");
             }
 
-            // Обновляем поля, только если новые данные не пустые
             if (!newData.getTitle().empty()) book->setTitle(newData.getTitle());
             if (!newData.getAuthor().empty()) book->setAuthor(newData.getAuthor());
 
             bookRepo.save();
         }
 
-        // Сортировка книг 
         std::vector<std::shared_ptr<Book>> getSortedBooks(int criteria) {
-            std::vector<std::shared_ptr<Book>> sorted = bookRepo.getAll(); // Копируем вектор
+            std::vector<std::shared_ptr<Book>> sorted = bookRepo.getAll();
+            if (sorted.size() <= 1) {
+                return sorted;
+            }
 
-            // Пузырьковая сортировка 
             for (size_t i = 0; i < sorted.size() - 1; ++i) {
-                for (size_t j = 0; j < sorted.size() - i - 1; ++j) {
+                for (size_t j = 0; j + 1 < sorted.size() - i; ++j) {
                     bool needSwap = false;
 
-                    if (criteria == 1) { // По названию
+                    if (criteria == 1) {
                         if (sorted[j]->getTitle() > sorted[j + 1]->getTitle()) needSwap = true;
                     }
-                    else if (criteria == 2) { // По ID
+                    else if (criteria == 2) {
                         if (sorted[j]->getId() > sorted[j + 1]->getId()) needSwap = true;
                     }
-                    else if (criteria == 3) { // По автору
+                    else if (criteria == 3) {
                         if (sorted[j]->getAuthor() > sorted[j + 1]->getAuthor()) needSwap = true;
                     }
 
-                    if (needSwap) std::swap(sorted[j], sorted[j + 1]); // Меняем местами
+                    if (needSwap) std::swap(sorted[j], sorted[j + 1]);
                 }
             }
             return sorted;
         }
 
-        // Поиск книг по названию
         std::vector<std::shared_ptr<Book>> findBooksByTitle(const std::string& title) {
             std::vector<std::shared_ptr<Book>> result;
-            auto& allBooks = bookRepo.getAll();
-            // Простой перебор вектора
+            const auto& allBooks = bookRepo.getAll();
             for (size_t i = 0; i < allBooks.size(); ++i) {
-                // Если подстрока найдена (npos - значит не найдено)
                 if (allBooks[i]->getTitle().find(title) != std::string::npos) {
                     result.push_back(allBooks[i]);
                 }
@@ -216,16 +309,145 @@ namespace library {
         }
 
         // =========================================================================
+        // БЛОК ЗАПРОСОВ НА КНИГИ (ЧИТАТЕЛЬ -> БИБЛИОТЕКАРЬ)
+        // =========================================================================
+
+        void saveRequests() const {
+            std::ofstream file("requests.txt", std::ios::trunc);
+            if (!file.is_open()) throw FileException("requests.txt", "не удалось открыть для записи");
+
+            for (size_t i = 0; i < requests.size(); ++i) {
+                const auto& r = requests[i];
+                file << r.id << ";" << r.bookId << ";" << r.readerId << ";"
+                    << r.requestDate << ";" << r.dueDate << ";" << r.status << "\n";
+            }
+            file.close();
+        }
+
+        void loadRequests() {
+            std::ifstream file("requests.txt");
+            if (!file.is_open()) return;
+
+            requests.clear();
+            std::string line;
+            while (std::getline(file, line)) {
+                if (line.empty()) continue;
+
+                std::stringstream ss(line);
+                std::string idStr, bookIdStr, readerIdStr, reqDate, dueDate, status;
+                std::getline(ss, idStr, ';');
+                std::getline(ss, bookIdStr, ';');
+                std::getline(ss, readerIdStr, ';');
+                std::getline(ss, reqDate, ';');
+                std::getline(ss, dueDate, ';');
+                std::getline(ss, status, ';');
+
+                if (idStr.empty()) continue;
+                BookRequest r;
+                r.id = std::stoi(idStr);
+                r.bookId = std::stoi(bookIdStr);
+                r.readerId = std::stoi(readerIdStr);
+                r.requestDate = reqDate;
+                r.dueDate = dueDate;
+                r.status = status.empty() ? "PENDING" : status;
+                requests.push_back(r);
+            }
+            file.close();
+        }
+
+        void createBookRequest(int bookId, int readerId, const std::string& dueDate) {
+            if (!isValidDate(dueDate)) {
+                throw ValidationException("Некорректная дата возврата! Используйте формат ДД.ММ.ГГГГ.");
+            }
+
+            auto book = bookRepo.findById(bookId);
+            if (book == nullptr) throw NotFoundException("Книга не найдена!");
+            if (!book->isAvailable()) throw OperationException("Книга сейчас недоступна (уже выдана)!");
+
+            for (size_t i = 0; i < requests.size(); ++i) {
+                if (requests[i].bookId == bookId && requests[i].readerId == readerId && requests[i].status == "PENDING") {
+                    throw OperationException("Вы уже отправили запрос на эту книгу!");
+                }
+            }
+
+            int maxId = 0;
+            for (size_t i = 0; i < requests.size(); ++i) {
+                if (requests[i].id > maxId) maxId = requests[i].id;
+            }
+
+            BookRequest req;
+            req.id = maxId + 1;
+            req.bookId = bookId;
+            req.readerId = readerId;
+            req.requestDate = getCurrentDateStr();
+            req.dueDate = dueDate;
+            req.status = "PENDING";
+            requests.push_back(req);
+            saveRequests();
+        }
+
+        std::vector<BookRequest> getUserRequests(int readerId) const {
+            std::vector<BookRequest> res;
+            for (size_t i = 0; i < requests.size(); ++i) {
+                if (requests[i].readerId == readerId) {
+                    res.push_back(requests[i]);
+                }
+            }
+            return res;
+        }
+
+        std::vector<BookRequest> getPendingRequests() const {
+            std::vector<BookRequest> res;
+            for (size_t i = 0; i < requests.size(); ++i) {
+                if (requests[i].status == "PENDING") {
+                    res.push_back(requests[i]);
+                }
+            }
+            return res;
+        }
+
+        void approveRequest(int requestId) {
+            for (size_t i = 0; i < requests.size(); ++i) {
+                if (requests[i].id == requestId) {
+                    if (requests[i].status != "PENDING") {
+                        throw OperationException("Запрос уже обработан!");
+                    }
+                    issueBook(requests[i].bookId, requests[i].readerId, getCurrentDateStr(), requests[i].dueDate);
+                    requests[i].status = "APPROVED";
+                    saveRequests();
+                    return;
+                }
+            }
+            throw NotFoundException("Запрос с таким ID не найден!");
+        }
+
+        void rejectRequest(int requestId) {
+            for (size_t i = 0; i < requests.size(); ++i) {
+                if (requests[i].id == requestId) {
+                    if (requests[i].status != "PENDING") {
+                        throw OperationException("Запрос уже обработан!");
+                    }
+                    requests[i].status = "REJECTED";
+                    saveRequests();
+                    return;
+                }
+            }
+            throw NotFoundException("Запрос с таким ID не найден!");
+        }
+
+        // =========================================================================
         // БЛОК ВЫДАЧИ И ВОЗВРАТА
         // =========================================================================
 
-        // Выдать книгу
         void issueBook(int bookId, int readerId, const std::string& issueDate, const std::string& dueDate) {
+            if (!isValidDate(issueDate) || !isValidDate(dueDate)) {
+                throw ValidationException("Некорректный формат даты! Используйте ДД.ММ.ГГГГ.");
+            }
+
             auto book = bookRepo.findById(bookId);
             if (book == nullptr) throw NotFoundException("Книга не найдена!");
             if (!book->isAvailable()) throw OperationException("Книга уже выдана!");
 
-            // Проверяем, существует ли такой читатель
             bool readerExists = false;
             for (size_t i = 0; i < users.size(); ++i) {
                 if (users[i]->getId() == readerId && users[i]->getRole() == "reader") {
@@ -235,38 +457,54 @@ namespace library {
             }
             if (!readerExists) throw NotFoundException("Читатель не найден!");
 
-            book->setAvailable(false); // Меняем статус книги на "Выдана"
+            book->setAvailable(false);
             bookRepo.save();
 
-            // Создаем запись о выдаче
-            int newLoanId = static_cast<int>(loanRepo.size()) + 1; // Новый ID = размер + 1
-            Loan loan(newLoanId, bookId, readerId, issueDate, dueDate);
+            int maxLoanId = 0;
+            const auto& allLoans = loanRepo.getAll();
+            for (size_t i = 0; i < allLoans.size(); ++i) {
+                if (allLoans[i]->getId() > maxLoanId) maxLoanId = allLoans[i]->getId();
+            }
+
+            Loan loan(maxLoanId + 1, bookId, readerId, issueDate, dueDate);
             loanRepo.add(std::make_shared<Loan>(loan));
             loanRepo.save();
         }
 
-        // Вернуть книгу
         void returnBook(int loanId, const std::string& returnDate) {
+            if (!isValidDate(returnDate)) {
+                throw ValidationException("Некорректный формат даты возврата! Используйте ДД.ММ.ГГГГ.");
+            }
+
             auto loan = loanRepo.findById(loanId);
             if (loan == nullptr) throw NotFoundException("Выдача не найдена!");
             if (loan->isReturned()) throw OperationException("Книга уже возвращена!");
 
-            loan->setReturnDate(returnDate); // Устанавливаем дату возврата
+            loan->setReturnDate(returnDate);
             loanRepo.save();
 
             auto book = bookRepo.findById(loan->getBookId());
             if (book != nullptr) {
-                book->setAvailable(true); // Книга снова доступна
+                book->setAvailable(true);
                 bookRepo.save();
             }
         }
 
-        // Получить историю всех выдач читателя (и возвращенных, и активных)
+        std::vector<std::shared_ptr<Loan>> getActiveLoans() const {
+            std::vector<std::shared_ptr<Loan>> result;
+            const auto& allLoans = loanRepo.getAll();
+            for (size_t i = 0; i < allLoans.size(); ++i) {
+                if (!allLoans[i]->isReturned()) {
+                    result.push_back(allLoans[i]);
+                }
+            }
+            return result;
+        }
+
         std::vector<std::shared_ptr<Loan>> getUserHistory(int userId) {
             std::vector<std::shared_ptr<Loan>> result;
-            auto& allLoans = loanRepo.getAll();
+            const auto& allLoans = loanRepo.getAll();
             for (size_t i = 0; i < allLoans.size(); ++i) {
-                // Просто проверяем, что выдача принадлежит этому читателю
                 if (allLoans[i]->getReaderId() == userId) {
                     result.push_back(allLoans[i]);
                 }
@@ -274,12 +512,10 @@ namespace library {
             return result;
         }
 
-        // Получить только активные выдачи (книги на руках)
         std::vector<std::shared_ptr<Loan>> getUserLoans(int userId) {
             std::vector<std::shared_ptr<Loan>> result;
-            auto& allLoans = loanRepo.getAll();
+            const auto& allLoans = loanRepo.getAll();
             for (size_t i = 0; i < allLoans.size(); ++i) {
-                // Читатель совпадает И книга еще не возвращена
                 if (allLoans[i]->getReaderId() == userId && !allLoans[i]->isReturned()) {
                     result.push_back(allLoans[i]);
                 }
@@ -287,12 +523,11 @@ namespace library {
             return result;
         }
 
-        // Получить список должников (просроченные выдачи)
         std::vector<std::shared_ptr<Loan>> getOverdueLoans() {
             std::vector<std::shared_ptr<Loan>> result;
-            auto& allLoans = loanRepo.getAll();
+            const auto& allLoans = loanRepo.getAll();
             for (size_t i = 0; i < allLoans.size(); ++i) {
-                if (allLoans[i]->isOverdue()) { // Вызываем метод проверки даты
+                if (allLoans[i]->isOverdue()) {
                     result.push_back(allLoans[i]);
                 }
             }
@@ -303,15 +538,13 @@ namespace library {
         // БЛОК ЭКСПОРТА В CSV
         // =========================================================================
 
-        // НОВОЕ: Экспорт каталога книг в файл формата CSV
         void exportBooksToCSV(const std::string& filename) {
             std::ofstream file(filename);
             if (!file.is_open()) throw FileException(filename, "не удалось создать файл");
 
-            // Записываем заголовок таблицы. Разделитель - ';' 
             file << "ID;Название;Автор;Жанр;Статус\n";
 
-            auto& allBooks = bookRepo.getAll();
+            const auto& allBooks = bookRepo.getAll();
             for (size_t i = 0; i < allBooks.size(); ++i) {
                 auto b = allBooks[i];
                 file << b->getId() << ";"
@@ -323,17 +556,16 @@ namespace library {
             file.close();
         }
 
-        // НОВОЕ: Экспорт списка должников в CSV
         void exportOverdueToCSV(const std::string& filename) {
             std::ofstream file(filename);
             if (!file.is_open()) throw FileException(filename, "не удалось создать файл");
 
             file << "ID_Выдачи;ID_Книги;ID_Читателя;Дата_выдачи;Срок_возврата\n";
 
-            auto& allLoans = loanRepo.getAll();
+            const auto& allLoans = loanRepo.getAll();
             for (size_t i = 0; i < allLoans.size(); ++i) {
                 auto l = allLoans[i];
-                if (l->isOverdue()) { // Выгружаем только просроченные
+                if (l->isOverdue()) {
                     file << l->getId() << ";"
                         << l->getBookId() << ";"
                         << l->getReaderId() << ";"
@@ -344,19 +576,47 @@ namespace library {
             file.close();
         }
 
-        // Статистика: самый популярный жанр
-        std::string getMostPopularGenre() {
-            std::vector<std::string> genreNames; // Вектор уникальных жанров
-            std::vector<int> genreCounts;        // Вектор их количеств
+        // =========================================================================
+        // СТАТИСТИКА
+        // =========================================================================
 
-            auto& allLoans = loanRepo.getAll();
+        size_t getTotalBooksCount() const {
+            return bookRepo.getAll().size();
+        }
+
+        size_t getIssuedBooksCount() const {
+            size_t count = 0;
+            const auto& allBooks = bookRepo.getAll();
+            for (size_t i = 0; i < allBooks.size(); ++i) {
+                if (!allBooks[i]->isAvailable()) {
+                    ++count;
+                }
+            }
+            return count;
+        }
+
+        size_t getActiveOverdueCount() const {
+            size_t count = 0;
+            const auto& allLoans = loanRepo.getAll();
+            for (size_t i = 0; i < allLoans.size(); ++i) {
+                if (allLoans[i]->isOverdue()) {
+                    ++count;
+                }
+            }
+            return count;
+        }
+
+        std::string getMostPopularGenre() {
+            std::vector<std::string> genreNames;
+            std::vector<int> genreCounts;
+
+            const auto& allLoans = loanRepo.getAll();
             for (size_t i = 0; i < allLoans.size(); ++i) {
                 auto book = bookRepo.findById(allLoans[i]->getBookId());
                 if (book != nullptr) {
                     std::string genre = book->getGenre();
                     bool found = false;
 
-                    // Ищем жанр в нашем векторе
                     for (size_t j = 0; j < genreNames.size(); ++j) {
                         if (genreNames[j] == genre) {
                             genreCounts[j]++;
@@ -364,7 +624,6 @@ namespace library {
                             break;
                         }
                     }
-                    // Если встретили впервые - добавляем
                     if (!found) {
                         genreNames.push_back(genre);
                         genreCounts.push_back(1);
@@ -372,7 +631,6 @@ namespace library {
                 }
             }
 
-            // Ищем максимальное значение
             std::string popular = "Нет данных";
             int maxCount = 0;
             for (size_t i = 0; i < genreNames.size(); ++i) {

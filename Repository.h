@@ -1,8 +1,8 @@
-// Repository.h
 #pragma once
 #include <vector>
 #include <memory>
 #include <fstream>
+#include <sstream>
 #include <string>
 #include "Exceptions.h"
 
@@ -21,20 +21,22 @@ namespace library {
     public:
         static Repository<T>& getInstance(const std::string& filename = "") {
             static Repository<T> instance(filename);
+            if (!filename.empty()) {
+                instance.filename = filename;
+            }
             return instance;
         }
 
         void setFilename(const std::string& file) { filename = file; }
 
         void add(std::shared_ptr<T> item) {
-            items.push_back(item); // Просто добавляем в конец вектора
+            items.push_back(item);
         }
 
         bool remove(int id) {
-            // Ручной перебор вектора
             for (auto it = items.begin(); it != items.end(); ++it) {
                 if ((*it)->getId() == id) {
-                    items.erase(it); // Удаляем элемент
+                    items.erase(it);
                     return true;
                 }
             }
@@ -42,7 +44,6 @@ namespace library {
         }
 
         std::shared_ptr<T> findById(int id) {
-            // Ручной перебор вектора вместо unordered_map
             for (size_t i = 0; i < items.size(); ++i) {
                 if (items[i]->getId() == id) {
                     return items[i];
@@ -59,10 +60,15 @@ namespace library {
             if (!file.is_open()) return;
 
             items.clear();
-            T temp;
-            while (file >> temp) {
-                auto item = std::make_shared<T>(temp);
-                items.push_back(item);
+            std::string line;
+            while (std::getline(file, line)) {
+                if (line.empty()) continue;
+
+                std::istringstream iss(line);
+                T temp;
+                if (iss >> temp) {
+                    items.push_back(std::make_shared<T>(temp));
+                }
             }
             file.close();
         }
@@ -73,7 +79,6 @@ namespace library {
             if (!file.is_open()) {
                 throw FileException(filename, "не удалось открыть для записи");
             }
-            // Используем итераторы для перебора
             for (auto it = items.begin(); it != items.end(); ++it) {
                 file << *(*it) << "\n";
             }

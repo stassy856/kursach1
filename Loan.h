@@ -1,7 +1,6 @@
 #pragma once
 #include <string>
 #include <iostream>
-#include <chrono>
 #include <ctime>
 #include <sstream>
 #include <iomanip>
@@ -14,7 +13,7 @@ namespace library {
         int bookId;
         int readerId;
         std::string issueDate;   // ДД.ММ.ГГГГ
-        std::string dueDate;     // планируемая дата возврата
+        std::string dueDate;     // планируемая дата возврата (ДД.ММ.ГГГГ)
         std::string returnDate;  // "0" если ещё не возвращена
         bool returned;
 
@@ -43,17 +42,26 @@ namespace library {
             returned = true;
         }
 
-        // Проверка: просрочена ли книга на текущую дату
+        // Проверка: просрочена ли книга на текущую дату (по календарному дню)
         bool isOverdue() const {
             if (returned) return false;
-            // Преобразуем строку "ДД.ММ.ГГГГ" в time_t
+
             std::tm tm = {};
             std::istringstream ss(dueDate);
             ss >> std::get_time(&tm, "%d.%m.%Y");
             if (ss.fail()) return false;
-            std::time_t due = std::mktime(&tm);
+
+            // Считаем срок действующим до конца дня dueDate (23:59:59)
+            tm.tm_hour = 23;
+            tm.tm_min = 59;
+            tm.tm_sec = 59;
+            tm.tm_isdst = -1;
+
+            std::time_t dueEndOfDay = std::mktime(&tm);
+            if (dueEndOfDay == static_cast<std::time_t>(-1)) return false;
+
             std::time_t now = std::time(nullptr);
-            return now > due;
+            return now > dueEndOfDay;
         }
 
         // Перегрузка операторов ввода/вывода
@@ -66,11 +74,15 @@ namespace library {
 
         friend std::istream& operator>>(std::istream& is, Loan& loan) {
             char delim;
-            is >> loan.id >> delim >> loan.bookId >> delim >> loan.readerId >> delim;
-            std::getline(is, loan.issueDate, ';');
-            std::getline(is, loan.dueDate, ';');
-            std::getline(is, loan.returnDate, ';');
-            is >> loan.returned;
+            int retFlag = 0;
+            if (!(is >> loan.id >> delim)) return is;
+            if (!(is >> loan.bookId >> delim)) return is;
+            if (!(is >> loan.readerId >> delim)) return is;
+            if (!std::getline(is, loan.issueDate, ';')) return is;
+            if (!std::getline(is, loan.dueDate, ';')) return is;
+            if (!std::getline(is, loan.returnDate, ';')) return is;
+            if (!(is >> retFlag)) return is;
+            loan.returned = (retFlag != 0);
             return is;
         }
 

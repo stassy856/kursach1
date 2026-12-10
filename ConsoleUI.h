@@ -3,21 +3,45 @@
 #include <iostream>
 #include <string>
 #include <vector>
-#include <windows.h> // Для консольных функций (цвета, очистка)
-#include <conio.h>   // Для _getch()
+#include <limits>
+#include <windows.h>
+#include <conio.h>
 #include <iomanip>
 #include "LibraryService.h"
 
 namespace library {
 
     class ConsoleUI {
+    private:
+        static int readInt(const std::string& prompt) {
+            int value;
+            std::cout << prompt;
+            if (!(std::cin >> value)) {
+                std::cin.clear();
+                std::cin.ignore(32767, '\n');
+                throw ValidationException("Ожидалось целое число!");
+            }
+            std::cin.ignore(32767, '\n');
+            return value;
+        }
+
+        static double readDouble(const std::string& prompt) {
+            double value;
+            std::cout << prompt;
+            if (!(std::cin >> value)) {
+                std::cin.clear();
+                std::cin.ignore(32767, '\n');
+                throw ValidationException("Ожидалось числовое значение!");
+            }
+            std::cin.ignore(32767, '\n');
+            return value;
+        }
+
     public:
-        // Установка цвета текста/фона
         static void setColor(int text, int bg) {
             SetConsoleTextAttribute(GetStdHandle(STD_OUTPUT_HANDLE), (bg << 4) | text);
         }
 
-        // Очистка экрана
         static void clearScreen() {
             HANDLE hConsole = GetStdHandle(STD_OUTPUT_HANDLE);
             CONSOLE_SCREEN_BUFFER_INFO csbi;
@@ -31,14 +55,13 @@ namespace library {
             SetConsoleCursorPosition(hConsole, homeCoords);
         }
 
-        // Меню со стрелочками
         static int menu(const std::string& title, const std::vector<std::string>& items) {
             clearScreen();
             int pos = 0, key;
             HANDLE hConsole = GetStdHandle(STD_OUTPUT_HANDLE);
             CONSOLE_CURSOR_INFO cursorInfo;
             GetConsoleCursorInfo(hConsole, &cursorInfo);
-            cursorInfo.bVisible = false; // Скрываем курсор
+            cursorInfo.bVisible = false;
             SetConsoleCursorInfo(hConsole, &cursorInfo);
 
             do {
@@ -47,10 +70,9 @@ namespace library {
                 setColor(13, 0);
                 std::cout << "==== " << title << " ====\n\n";
 
-                // Вывод пунктов
                 for (int i = 0; i < static_cast<int>(items.size()); i++) {
                     if (i == pos) {
-                        setColor(0, 14); // Выделяем желтым
+                        setColor(0, 14);
                         std::cout << " >> " << items[i] << std::endl;
                         setColor(15, 0);
                     }
@@ -60,22 +82,21 @@ namespace library {
                     }
                 }
 
-                key = _getch(); // Ждем нажатия клавиши
-                if (key == 224) { // Если это стрелочка
+                key = _getch();
+                if (key == 224) {
                     key = _getch();
-                    if (key == 72) pos--; // Вверх
-                    if (key == 80) pos++; // Вниз
+                    if (key == 72) pos--;
+                    if (key == 80) pos++;
                     if (pos < 0) pos = static_cast<int>(items.size()) - 1;
                     if (pos >= static_cast<int>(items.size())) pos = 0;
                 }
-            } while (key != 13); // 13 = Enter
+            } while (key != 13);
 
-            cursorInfo.bVisible = true; // Возвращаем курсор
+            cursorInfo.bVisible = true;
             SetConsoleCursorInfo(hConsole, &cursorInfo);
-            return pos; // Возвращаем индекс выбранного пункта
+            return pos;
         }
 
-        // Красивый вывод таблицы книг
         static void printBookTable(const std::vector<std::shared_ptr<Book>>& books) {
             std::cout << std::left << std::setw(5) << "ID" << std::setw(30) << "Название"
                 << std::setw(20) << "Автор" << std::setw(15) << "Жанр" << std::setw(10) << "Статус" << "\n";
@@ -98,6 +119,8 @@ namespace library {
             std::vector<std::string> items = {
                 "Показать все книги",
                 "Поиск книг",
+                "Запросить книгу",
+                "Мои запросы на книги",
                 "Мои выдачи (на руках)",
                 "История моих выдач",
                 "Выход"
@@ -105,62 +128,102 @@ namespace library {
             int choice;
             do {
                 choice = menu("МЕНЮ ЧИТАТЕЛЯ", items);
-                switch (choice) {
-                case 0: { // Показать все книги
-                    clearScreen();
-                    std::cout << "=== ВСЕ КНИГИ ===\n\n";
-                    printBookTable(Repository<Book>::getInstance().getAll());
-                    system("pause");
-                    break;
-                }
-                case 1: { // Поиск
-                    clearScreen();
-                    std::cout << "Введите название: ";
-                    std::string title;
-                    std::getline(std::cin, title);
-                    printBookTable(service.findBooksByTitle(title));
-                    system("pause");
-                    break;
-                }
-                case 2: { // Активные выдачи
-                    clearScreen();
-                    std::cout << "=== МОИ ВЫДАЧИ ===\n\n";
-                    auto myLoans = service.getUserLoans(userId);
-                    if (myLoans.empty()) std::cout << "У вас нет активных выдач.\n";
-                    else {
-                        for (size_t i = 0; i < myLoans.size(); ++i) {
-                            auto l = myLoans[i];
-                            auto book = Repository<Book>::getInstance().findById(l->getBookId());
-                            std::cout << "Книга: " << (book != nullptr ? book->getTitle() : "Неизвестно")
-                                << " | Выдана: " << l->getIssueDate() << " | Вернуть до: " << l->getDueDate();
-                            if (l->isOverdue()) std::cout << " [ПРОСРОЧЕНА!]";
-                            std::cout << "\n";
-                        }
+                try {
+                    switch (choice) {
+                    case 0: {
+                        clearScreen();
+                        std::cout << "=== ВСЕ КНИГИ ===\n\n";
+                        printBookTable(Repository<Book>::getInstance().getAll());
+                        system("pause");
+                        break;
                     }
-                    system("pause");
-                    break;
-                }
-                case 3: { // История
-                    clearScreen();
-                    std::cout << "=== ИСТОРИЯ ВАШИХ ВЫДАЧ ===\n\n";
-                    auto history = service.getUserHistory(userId);
-                    if (history.empty()) std::cout << "Вы еще не брали книги.\n";
-                    else {
-                        for (size_t i = 0; i < history.size(); ++i) {
-                            auto l = history[i];
-                            auto book = Repository<Book>::getInstance().findById(l->getBookId());
-                            std::cout << "Книга: " << (book != nullptr ? book->getTitle() : "Неизвестно")
-                                << " | Выдана: " << l->getIssueDate();
-                            // Проверяем, вернул ли он ее
-                            if (l->isReturned()) std::cout << " | Возвращена: " << l->getReturnDate() << "\n";
-                            else std::cout << " | [ЕЩЕ НА РУКАХ]\n";
-                        }
+                    case 1: {
+                        clearScreen();
+                        std::cout << "Введите название: ";
+                        std::string title;
+                        std::getline(std::cin, title);
+                        printBookTable(service.findBooksByTitle(title));
+                        system("pause");
+                        break;
                     }
+                    case 2: {
+                        clearScreen();
+                        std::cout << "=== ЗАПРОС НА КНИГУ ===\n\n";
+                        printBookTable(Repository<Book>::getInstance().getAll());
+                        std::cout << "\n";
+                        int bookId = readInt("Введите ID книги: ");
+                        std::string dueDate;
+                        std::cout << "Желаемая дата возврата (ДД.ММ.ГГГГ): ";
+                        std::cin >> dueDate;
+                        std::cin.ignore(32767, '\n');
+                        service.createBookRequest(bookId, userId, dueDate);
+                        std::cout << "\nЗапрос отправлен библиотекарю!\n";
+                        system("pause");
+                        break;
+                    }
+                    case 3: {
+                        clearScreen();
+                        std::cout << "=== МОИ ЗАПРОСЫ ===\n\n";
+                        auto reqs = service.getUserRequests(userId);
+                        if (reqs.empty()) std::cout << "У вас пока нет запросов.\n";
+                        else {
+                            for (size_t i = 0; i < reqs.size(); ++i) {
+                                auto book = Repository<Book>::getInstance().findById(reqs[i].bookId);
+                                std::cout << "Запрос #" << reqs[i].id
+                                    << " | Книга: " << (book != nullptr ? book->getTitle() : "Неизвестно")
+                                    << " | Дата запроса: " << reqs[i].requestDate
+                                    << " | Вернуть до: " << reqs[i].dueDate
+                                    << " | Статус: " << reqs[i].status << "\n";
+                            }
+                        }
+                        system("pause");
+                        break;
+                    }
+                    case 4: {
+                        clearScreen();
+                        std::cout << "=== МОИ ВЫДАЧИ ===\n\n";
+                        auto myLoans = service.getUserLoans(userId);
+                        if (myLoans.empty()) std::cout << "У вас нет активных выдач.\n";
+                        else {
+                            for (size_t i = 0; i < myLoans.size(); ++i) {
+                                auto l = myLoans[i];
+                                auto book = Repository<Book>::getInstance().findById(l->getBookId());
+                                std::cout << "Книга: " << (book != nullptr ? book->getTitle() : "Неизвестно")
+                                    << " | Выдана: " << l->getIssueDate() << " | Вернуть до: " << l->getDueDate();
+                                if (l->isOverdue()) std::cout << " [ПРОСРОЧЕНА!]";
+                                std::cout << "\n";
+                            }
+                        }
+                        system("pause");
+                        break;
+                    }
+                    case 5: {
+                        clearScreen();
+                        std::cout << "=== ИСТОРИЯ ВАШИХ ВЫДАЧ ===\n\n";
+                        auto history = service.getUserHistory(userId);
+                        if (history.empty()) std::cout << "Вы еще не брали книги.\n";
+                        else {
+                            for (size_t i = 0; i < history.size(); ++i) {
+                                auto l = history[i];
+                                auto book = Repository<Book>::getInstance().findById(l->getBookId());
+                                std::cout << "Книга: " << (book != nullptr ? book->getTitle() : "Неизвестно")
+                                    << " | Выдана: " << l->getIssueDate();
+                                if (l->isReturned()) std::cout << " | Возвращена: " << l->getReturnDate() << "\n";
+                                else std::cout << " | [ЕЩЕ НА РУКАХ]\n";
+                            }
+                        }
+                        system("pause");
+                        break;
+                    }
+                    }
+                }
+                catch (const std::exception& e) {
+                    setColor(12, 0);
+                    std::cout << "\nОШИБКА: " << e.what() << "\n";
+                    setColor(15, 0);
                     system("pause");
-                    break;
                 }
-                }
-            } while (choice != 4); // Цикл до выбора "Выход" (индекс 4)
+            } while (choice != 6);
         }
 
         // =========================================================================
@@ -169,105 +232,190 @@ namespace library {
         static void librarianMenu(LibraryService& service) {
             std::vector<std::string> items = {
                 "Показать все книги", "Добавить книгу", "Редактировать книгу", "Удалить книгу",
-                "Сортировка книг", "Выдать книгу", "Принять книгу (возврат)", "Список должников",
-                "Экспорт книг в CSV",      
+                "Сортировка книг", "Выдать книгу", "Принять книгу (возврат)",
+                "Активные выдачи (все)", "Список должников",
+                "Запросы на книги",
+                "Экспорт книг в CSV",
                 "Экспорт должников в CSV",
                 "Выход"
             };
             int choice;
             do {
                 choice = menu("МЕНЮ БИБЛИОТЕКАРЯ", items);
-                try { // Блок try-catch для перехвата наших исключений
+                try {
                     switch (choice) {
                     case 0: {
-                        clearScreen(); std::cout << "=== ВСЕ КНИГИ ===\n\n";
-                        printBookTable(Repository<Book>::getInstance().getAll());
-                        system("pause"); break;
-                    }
-                    case 1: { // Добавить
                         clearScreen();
-                        int id; std::string title, author, genre; double dep, cost;
-                        std::cout << "ID: "; std::cin >> id;
-                        std::cin.ignore(32767, '\n');
+                        std::cout << "=== ВСЕ КНИГИ ===\n\n";
+                        printBookTable(Repository<Book>::getInstance().getAll());
+                        system("pause");
+                        break;
+                    }
+                    case 1: {
+                        clearScreen();
+                        std::string title, author, genre;
+                        int id = readInt("ID: ");
                         std::cout << "Название: "; std::getline(std::cin, title);
                         std::cout << "Автор: "; std::getline(std::cin, author);
                         std::cout << "Жанр: "; std::getline(std::cin, genre);
-                        std::cout << "Залог: "; std::cin >> dep;
-                        std::cout << "Прокат: "; std::cin >> cost;
+                        double dep = readDouble("Залог: ");
+                        double cost = readDouble("Прокат: ");
                         service.addBook(Book(id, title, author, genre, dep, cost));
-                        std::cout << "Книга добавлена!\n"; system("pause"); break;
+                        std::cout << "Книга добавлена!\n";
+                        system("pause");
+                        break;
                     }
-                    case 2: { // Редактировать
-                        clearScreen(); int id;
-                        std::cout << "ID книги: "; std::cin >> id; std::cin.ignore(32767, '\n');
+                    case 2: {
+                        clearScreen();
+                        int id = readInt("ID книги: ");
                         auto book = Repository<Book>::getInstance().findById(id);
                         if (book == nullptr) throw NotFoundException("Книга не найдена!");
                         std::string title, author;
-                        std::cout << "Текущее название (" << book->getTitle() << "). Новое: "; std::getline(std::cin, title);
-                        std::cout << "Текущий автор (" << book->getAuthor() << "). Новый: "; std::getline(std::cin, author);
+                        std::cout << "Текущее название (" << book->getTitle() << "). Новое: ";
+                        std::getline(std::cin, title);
+                        std::cout << "Текущий автор (" << book->getAuthor() << "). Новый: ";
+                        std::getline(std::cin, author);
                         service.editBook(id, Book(id, title, author, "", 0, 0));
-                        std::cout << "Книга обновлена!\n"; system("pause"); break;
+                        std::cout << "Книга обновлена!\n";
+                        system("pause");
+                        break;
                     }
-                    case 3: { // Удалить
-                        clearScreen(); int id;
-                        std::cout << "ID книги: "; std::cin >> id;
-                        service.removeBook(id); std::cout << "Книга удалена!\n"; system("pause"); break;
+                    case 3: {
+                        clearScreen();
+                        int id = readInt("ID книги: ");
+                        service.removeBook(id);
+                        std::cout << "Книга удалена!\n";
+                        system("pause");
+                        break;
                     }
-                    case 4: { // Сортировка
-                        clearScreen(); std::cout << "1. По названию\n2. По ID\n3. По автору\nВыбор: ";
-                        int crit; std::cin >> crit;
+                    case 4: {
+                        clearScreen();
+                        std::cout << "1. По названию\n2. По ID\n3. По автору\n";
+                        int crit = readInt("Выбор: ");
                         printBookTable(service.getSortedBooks(crit));
-                        system("pause"); break;
+                        system("pause");
+                        break;
                     }
-                    case 5: { // Выдать
-                        clearScreen(); int bookId, readerId; std::string issueDate, dueDate;
-                        std::cout << "ID книги: "; std::cin >> bookId;
-                        std::cout << "ID читателя: "; std::cin >> readerId;
+                    case 5: {
+                        clearScreen();
+                        int bookId = readInt("ID книги: ");
+                        int readerId = readInt("ID читателя: ");
+                        std::string issueDate, dueDate;
                         std::cout << "Дата выдачи: "; std::cin >> issueDate;
                         std::cout << "Дата возврата: "; std::cin >> dueDate;
+                        std::cin.ignore(32767, '\n');
                         service.issueBook(bookId, readerId, issueDate, dueDate);
-                        std::cout << "Книга выдана!\n"; system("pause"); break;
+                        std::cout << "Книга выдана!\n";
+                        system("pause");
+                        break;
                     }
-                    case 6: { // Возврат
-                        clearScreen(); int loanId; std::string returnDate;
-                        std::cout << "ID выдачи: "; std::cin >> loanId;
+                    case 6: {
+                        clearScreen();
+                        int loanId = readInt("ID выдачи: ");
+                        std::string returnDate;
                         std::cout << "Дата возврата: "; std::cin >> returnDate;
+                        std::cin.ignore(32767, '\n');
                         service.returnBook(loanId, returnDate);
-                        std::cout << "Книга возвращена!\n"; system("pause"); break;
+                        std::cout << "Книга возвращена!\n";
+                        system("pause");
+                        break;
                     }
-                    case 7: { // Должники
-                        clearScreen(); auto overdue = service.getOverdueLoans();
+                    case 7: { // Активные выдачи (все)
+                        clearScreen();
+                        auto active = service.getActiveLoans();
+                        std::cout << "=== АКТИВНЫЕ ВЫДАЧИ ===\n\n";
+                        if (active.empty()) std::cout << "Сейчас нет книг на руках.\n";
+                        else {
+                            for (size_t i = 0; i < active.size(); ++i) {
+                                auto l = active[i];
+                                auto book = Repository<Book>::getInstance().findById(l->getBookId());
+                                std::cout << "Выдача ID: " << l->getId()
+                                    << " | Книга: " << (book != nullptr ? book->getTitle() : ("ID " + std::to_string(l->getBookId())))
+                                    << " | Читатель: " << service.getReaderDisplayInfo(l->getReaderId())
+                                    << " | Выдана: " << l->getIssueDate()
+                                    << " | Вернуть до: " << l->getDueDate();
+                                if (l->isOverdue()) std::cout << " [ПРОСРОЧЕНА!]";
+                                std::cout << "\n";
+                            }
+                        }
+                        system("pause");
+                        break;
+                    }
+                    case 8: { // Должники
+                        clearScreen();
+                        auto overdue = service.getOverdueLoans();
                         std::cout << "=== ДОЛЖНИКИ ===\n\n";
                         if (overdue.empty()) std::cout << "Должников нет.\n";
-                        else for (size_t i = 0; i < overdue.size(); ++i) {
-                            auto l = overdue[i];
-                            std::cout << "Выдача ID: " << l->getId() << " | Книга ID: " << l->getBookId()
-                                << " | Читатель ID: " << l->getReaderId() << " | Срок: " << l->getDueDate() << "\n";
+                        else {
+                            for (size_t i = 0; i < overdue.size(); ++i) {
+                                auto l = overdue[i];
+                                auto book = Repository<Book>::getInstance().findById(l->getBookId());
+                                std::cout << "Выдача ID: " << l->getId()
+                                    << " | Книга: " << (book != nullptr ? book->getTitle() : ("ID " + std::to_string(l->getBookId())))
+                                    << " | Читатель: " << service.getReaderDisplayInfo(l->getReaderId())
+                                    << " | Срок: " << l->getDueDate() << "\n";
+                            }
                         }
-                        system("pause"); break;
+                        system("pause");
+                        break;
                     }
-                    case 8: { // Экспорт книг
+                    case 9: { // Запросы на книги
                         clearScreen();
-                        service.exportBooksToCSV("books_export.csv"); // Вызываем метод сервиса
-                        std::cout << "Каталог книг успешно экспортирован в файл 'books_export.csv'!\n";
-                        system("pause"); break;
+                        std::cout << "=== ОЖИДАЮЩИЕ ЗАПРОСЫ ===\n\n";
+                        auto pending = service.getPendingRequests();
+                        if (pending.empty()) {
+                            std::cout << "Новых запросов нет.\n";
+                            system("pause");
+                            break;
+                        }
+                        for (size_t i = 0; i < pending.size(); ++i) {
+                            auto book = Repository<Book>::getInstance().findById(pending[i].bookId);
+                            std::cout << "ID запроса: " << pending[i].id
+                                << " | Книга: " << (book != nullptr ? book->getTitle() : ("ID " + std::to_string(pending[i].bookId)))
+                                << " | Читатель: " << service.getReaderDisplayInfo(pending[i].readerId)
+                                << " | Вернуть до: " << pending[i].dueDate << "\n";
+                        }
+                        std::cout << "\n";
+                        int reqId = readInt("Введите ID запроса для обработки: ");
+                        std::cout << "1. Одобрить и выдать книгу\n2. Отклонить запрос\n";
+                        int act = readInt("Действие: ");
+                        if (act == 1) {
+                            service.approveRequest(reqId);
+                            std::cout << "Запрос одобрен, книга выдана!\n";
+                        }
+                        else if (act == 2) {
+                            service.rejectRequest(reqId);
+                            std::cout << "Запрос отклонён.\n";
+                        }
+                        else {
+                            throw ValidationException("Неизвестное действие!");
+                        }
+                        system("pause");
+                        break;
                     }
-                    case 9: { // Экспорт должников
+                    case 10: {
+                        clearScreen();
+                        service.exportBooksToCSV("books_export.csv");
+                        std::cout << "Каталог книг успешно экспортирован в файл 'books_export.csv'!\n";
+                        system("pause");
+                        break;
+                    }
+                    case 11: {
                         clearScreen();
                         service.exportOverdueToCSV("overdue_export.csv");
                         std::cout << "Список должников успешно экспортирован в файл 'overdue_export.csv'!\n";
-                        system("pause"); break;
+                        system("pause");
+                        break;
                     }
                     }
                 }
                 catch (const std::exception& e) {
-                    // Если произошла ошибка - красим текст в красный и выводим её
                     setColor(12, 0);
                     std::cout << "\nОШИБКА: " << e.what() << "\n";
                     setColor(15, 0);
                     system("pause");
                 }
-            } while (choice != 10); // Цикл до выбора "Выход" (индекс 10)
+            } while (choice != 12);
         }
 
         // =========================================================================
@@ -283,53 +431,65 @@ namespace library {
                 choice = menu("МЕНЮ АДМИНИСТРАТОРА", items);
                 try {
                     switch (choice) {
-                    case 0: // Передаем управление в меню библиотекаря
+                    case 0:
                         librarianMenu(service);
                         break;
-                    case 1: { // Добавить библиотекаря
+                    case 1: {
                         clearScreen();
                         std::string login, password, firstName, lastName;
-                        int id = static_cast<int>(service.getAllUsers().size()) + 2;
+                        int id = service.getNextUserId();
 
-                        // Ввод имени и фамилии
                         std::cout << "Имя: "; std::getline(std::cin, firstName);
                         std::cout << "Фамилия: "; std::getline(std::cin, lastName);
 
                         std::cout << "Логин: "; std::cin >> login;
-                        std::cin.ignore(32767, '\n'); // Очистка буфера после логина
+                        std::cin.ignore(32767, '\n');
 
-                        // Ввод пароля (звездочками)
                         std::cout << "Пароль: "; password = AuthService::readPassword();
 
                         service.registerUser(id, firstName, lastName, login, password, "librarian");
-                        std::cout << "Библиотекарь добавлен!\n"; system("pause"); break;
+                        std::cout << "Библиотекарь добавлен!\n";
+                        system("pause");
+                        break;
                     }
-                    case 2: { // Показать всех пользователей
-                        clearScreen(); std::cout << "=== ВСЕ ПОЛЬЗОВАТЕЛИ ===\n\n";
-                        auto& allUsers = service.getAllUsers();
-                        for (size_t i = 0; i < allUsers.size(); ++i) {
-                            allUsers[i]->displayInfo(); // Вызов полиморфного метода
-                        }
-                        system("pause"); break;
-                    }
-                    case 3: { // Удалить пользователя
-                        clearScreen(); std::cout << "=== УДАЛЕНИЕ ===\n\n";
-                        std::cout << "ID пользователя: "; int id; std::cin >> id;
-                        service.deleteUser(id);
-                        std::cout << "Пользователь удален!\n"; system("pause"); break;
-                    }
-                    case 4: { // Статистика
+                    case 2: {
                         clearScreen();
+                        std::cout << "=== ВСЕ ПОЛЬЗОВАТЕЛИ ===\n\n";
+                        const auto& allUsers = service.getAllUsers();
+                        for (size_t i = 0; i < allUsers.size(); ++i) {
+                            allUsers[i]->displayInfo();
+                        }
+                        system("pause");
+                        break;
+                    }
+                    case 3: {
+                        clearScreen();
+                        std::cout << "=== УДАЛЕНИЕ ===\n\n";
+                        int id = readInt("ID пользователя: ");
+                        service.deleteUser(id);
+                        std::cout << "Пользователь удален!\n";
+                        system("pause");
+                        break;
+                    }
+                    case 4: {
+                        clearScreen();
+                        std::cout << "=== СТАТИСТИКА БИБЛИОТЕКИ ===\n\n";
+                        std::cout << "Всего книг в каталоге: " << service.getTotalBooksCount() << "\n";
+                        std::cout << "Выдано сейчас экземпляров: " << service.getIssuedBooksCount() << "\n";
+                        std::cout << "Активных просрочек: " << service.getActiveOverdueCount() << "\n";
                         std::cout << "Популярный жанр: " << service.getMostPopularGenre() << "\n";
-                        system("pause"); break;
+                        system("pause");
+                        break;
                     }
                     }
                 }
                 catch (const std::exception& e) {
-                    setColor(12, 0); std::cout << "\nОШИБКА: " << e.what() << "\n";
-                    setColor(15, 0); system("pause");
+                    setColor(12, 0);
+                    std::cout << "\nОШИБКА: " << e.what() << "\n";
+                    setColor(15, 0);
+                    system("pause");
                 }
-            } while (choice != 5); // Цикл до выбора "Выход" (индекс 5)
+            } while (choice != 5);
         }
     };
 
