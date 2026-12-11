@@ -24,18 +24,6 @@ namespace library {
             return value;
         }
 
-        static double readDouble(const std::string& prompt) {
-            double value;
-            std::cout << prompt;
-            if (!(std::cin >> value)) {
-                std::cin.clear();
-                std::cin.ignore(32767, '\n');
-                throw ValidationException("Ожидалось числовое значение!");
-            }
-            std::cin.ignore(32767, '\n');
-            return value;
-        }
-
     public:
         static void setColor(int text, int bg) {
             SetConsoleTextAttribute(GetStdHandle(STD_OUTPUT_HANDLE), (bg << 4) | text);
@@ -257,9 +245,7 @@ namespace library {
                         std::cout << "Название: "; std::getline(std::cin, title);
                         std::cout << "Автор: "; std::getline(std::cin, author);
                         std::cout << "Жанр: "; std::getline(std::cin, genre);
-                        double dep = readDouble("Залог: ");
-                        double cost = readDouble("Прокат: ");
-                        service.addBook(Book(id, title, author, genre, dep, cost));
+                        service.addBook(Book(id, title, author, genre, 0.0, 0.0));
                         std::cout << "Книга добавлена!\n";
                         system("pause");
                         break;
