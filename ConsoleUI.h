@@ -219,7 +219,7 @@ namespace library {
         static void librarianMenu(LibraryService& service) {
             std::vector<std::string> items = {
                 "Показать все книги", "Добавить книгу", "Редактировать книгу", "Удалить книгу",
-                "Сортировка книг", "Выдать книгу", "Принять книгу (возврат)",
+                "Сортировка книг", "Выдать книгу", "Оформить возврат книги",
                 "Активные выдачи (все)", "Список должников",
                 "Запросы на книги",
                 "Экспорт книг в CSV",
@@ -300,14 +300,34 @@ namespace library {
                         system("pause");
                         break;
                     }
+
                     case 3: {
                         clearScreen();
-                        int id = readInt("ID книги: ");
+                        std::cout << "=== УДАЛЕНИЕ КНИГИ ===\n\n";
+
+                        // получение списка книг
+                        const auto& allBooks = Repository<Book>::getInstance().getAll();
+
+                        // проверка, есть ли книги
+                        if (allBooks.empty()) {
+                            std::cout << "В библиотеке пока нет книг.\n";
+                            system("pause");
+                            break;
+                        }
+
+                        std::cout << "СПИСОК КНИГ:\n\n";
+                        printBookTable(allBooks);
+
+                        std::cout << "\n";
+                        int id = readInt("Введите ID книги для удаления: ");
+
                         service.removeBook(id);
-                        std::cout << "Книга удалена!\n";
+
+                        std::cout << "\nКнига успешно удалена!\n";
                         system("pause");
                         break;
                     }
+
                     case 4: {
                         clearScreen();
                         std::cout << "1. По названию\n2. По ID\n3. По автору\n";
@@ -319,49 +339,97 @@ namespace library {
                     case 5: {
                         clearScreen();
                         std::cout << "=== ВЫДАЧА КНИГИ ===\n\n";
-                        int bookId = readInt("ID книги: ");
-                        int readerId = readInt("ID читателя: ");
-                        std::string issueDate;
-                        std::cout << "Дата выдачи (ДД.ММ.ГГГГ): ";
-                        std::cin >> issueDate;
-                        std::cin.ignore(32767, '\n');
 
-                        std::cout << "\nВыберите срок выдачи:\n"
-                            << "1. На неделю (7 дней)\n"
-                            << "2. На две недели (14 дней)\n"
-                            << "3. На месяц (30 дней)\n"
-                            << "4. Указать другое количество дней\n";
-                        int termChoice = readInt("Выбор: ");
-                        int loanDays = 0;
+                        // Получаем все книги
+                        const auto& allBooks = Repository<Book>::getInstance().getAll();
 
-                        switch (termChoice) {
-                        case 1: loanDays = 7; break;
-                        case 2: loanDays = 14; break;
-                        case 3: loanDays = 30; break;
-                        case 4:
-                            loanDays = readInt("Введите количество дней: ");
-                            break;
-                        default:
-                            throw ValidationException("Неверный выбор срока выдачи!");
+                        // Формируем список только свободных книг
+                        std::vector<std::shared_ptr<Book>> availableBooks;
+
+                        for (size_t i = 0; i < allBooks.size(); ++i) {
+                            if (allBooks[i]->isAvailable()) {
+                                availableBooks.push_back(allBooks[i]);
+                            }
                         }
 
-                        service.issueBookByTerm(bookId, readerId, issueDate, loanDays);
-                        std::cout << "\nКнига выдана! Дата возврата рассчитана автоматически: "
-                            << LibraryService::addDaysToDate(issueDate, loanDays) << "\n";
+                        // Проверяем наличие свободных книг
+                        if (availableBooks.empty()) {
+                            std::cout << "Сейчас нет свободных книг для выдачи.\n";
+                            system("pause");
+                            break;
+                        }
+
+                        // Выводим таблицу свободных книг
+                        std::cout << "СПИСОК СВОБОДНЫХ КНИГ:\n\n";
+                        printBookTable(availableBooks);
+
+                        std::cout << "\n";
+                        int bookId = readInt("ID книги: ");
+                        int readerId = readInt("ID читателя: ");
+
+                        std::string issueDate, dueDate;
+
+                        std::cout << "Дата выдачи: ";
+                        std::cin >> issueDate;
+
+                        std::cout << "Дата возврата: ";
+                        std::cin >> dueDate;
+
+                        std::cin.ignore(32767, '\n');
+
+                        service.issueBook(bookId, readerId, issueDate, dueDate);
+
+                        std::cout << "\nКнига выдана!\n";
                         system("pause");
                         break;
                     }
+
+
                     case 6: {
                         clearScreen();
-                        int loanId = readInt("ID выдачи: ");
+                        std::cout << "=== ОФОРМИТЬ ВОЗВРАТ КНИГИ ===\n\n";
+
+                        // Получаем список активных выдач
+                        auto active = service.getActiveLoans();
+
+                        if (active.empty()) {
+                            std::cout << "Сейчас нет книг, ожидающих возврата.\n";
+                            system("pause");
+                            break;
+                        }
+
+                        // Выводим информацию о выданных книгах
+                        std::cout << "СПИСОК АКТИВНЫХ ВЫДАЧ:\n\n";
+
+                        for (size_t i = 0; i < active.size(); ++i) {
+                            auto l = active[i];
+
+                            auto book = Repository<Book>::getInstance().findById(l->getBookId());
+
+                            std::cout << "ID выдачи: " << l->getId()
+                                << " | Книга: "
+                                << (book != nullptr ? book->getTitle() : "Неизвестно")
+                                << " | Читатель: " << service.getReaderDisplayInfo(l->getReaderId())
+                                << " | Вернуть до: " << l->getDueDate()
+                                << "\n";
+                        }
+
+                        std::cout << "\n";
+                        int loanId = readInt("Введите ID выдачи: ");
+
                         std::string returnDate;
-                        std::cout << "Дата возврата: "; std::cin >> returnDate;
+                        std::cout << "Дата возврата: ";
+                        std::cin >> returnDate;
+
                         std::cin.ignore(32767, '\n');
+
                         service.returnBook(loanId, returnDate);
-                        std::cout << "Книга возвращена!\n";
+
+                        std::cout << "\nКнига успешно возвращена!\n";
                         system("pause");
                         break;
                     }
+
                     case 7: { // Активные выдачи (все)
                         clearScreen();
                         auto active = service.getActiveLoans();
