@@ -1,4 +1,3 @@
-// ConsoleUI.h
 #pragma once
 #include <iostream>
 #include <string>
@@ -267,16 +266,51 @@ namespace library {
                     }
                     case 2: {
                         clearScreen();
-                        int id = readInt("ID книги: ");
+                        std::cout << "=== РЕДАКТИРОВАНИЕ КНИГИ ===\n\n";
+                        printBookTable(Repository<Book>::getInstance().getAll());
+                        std::cout << "\n";
+
+                        int id = readInt("Введите ID книги: ");
                         auto book = Repository<Book>::getInstance().findById(id);
                         if (book == nullptr) throw NotFoundException("Книга не найдена!");
-                        std::string title, author;
-                        std::cout << "Текущее название (" << book->getTitle() << "). Новое: ";
-                        std::getline(std::cin, title);
-                        std::cout << "Текущий автор (" << book->getAuthor() << "). Новый: ";
-                        std::getline(std::cin, author);
-                        service.editBook(id, Book(id, title, author, "", 0, 0));
-                        std::cout << "Книга обновлена!\n";
+
+                        std::cout << "\nТекущие данные книги:\n"
+                            << "1. Название: " << book->getTitle() << "\n"
+                            << "2. Автор: " << book->getAuthor() << "\n"
+                            << "3. Жанр: " << book->getGenre() << "\n"
+                            << "4. Статус: " << (book->isAvailable() ? "Свободна (1)" : "Выдана (0)") << "\n\n";
+
+                        int field = readInt("Выберите номер поля для изменения: ");
+                        std::string strVal = "";
+                        bool boolVal = true;
+
+                        switch (field) {
+                        case 1:
+                            std::cout << "Новое название: ";
+                            std::getline(std::cin, strVal);
+                            break;
+                        case 2:
+                            std::cout << "Новый автор: ";
+                            std::getline(std::cin, strVal);
+                            break;
+                        case 3:
+                            std::cout << "Новый жанр: ";
+                            std::getline(std::cin, strVal);
+                            break;
+                        case 4: {
+                            int st = readInt("Статус (1 — Свободна, 0 — Выдана): ");
+                            if (st != 0 && st != 1) {
+                                throw ValidationException("Введите 1 или 0!");
+                            }
+                            boolVal = (st == 1);
+                            break;
+                        }
+                        default:
+                            throw ValidationException("Неверный номер поля!");
+                        }
+
+                        service.editBookField(id, field, strVal, boolVal);
+                        std::cout << "\nПоле книги успешно обновлено!\n";
                         system("pause");
                         break;
                     }
@@ -298,14 +332,36 @@ namespace library {
                     }
                     case 5: {
                         clearScreen();
+                        std::cout << "=== ВЫДАЧА КНИГИ ===\n\n";
                         int bookId = readInt("ID книги: ");
                         int readerId = readInt("ID читателя: ");
-                        std::string issueDate, dueDate;
-                        std::cout << "Дата выдачи: "; std::cin >> issueDate;
-                        std::cout << "Дата возврата: "; std::cin >> dueDate;
+                        std::string issueDate;
+                        std::cout << "Дата выдачи (ДД.ММ.ГГГГ): ";
+                        std::cin >> issueDate;
                         std::cin.ignore(32767, '\n');
-                        service.issueBook(bookId, readerId, issueDate, dueDate);
-                        std::cout << "Книга выдана!\n";
+
+                        std::cout << "\nВыберите срок выдачи:\n"
+                            << "1. На неделю (7 дней)\n"
+                            << "2. На две недели (14 дней)\n"
+                            << "3. На месяц (30 дней)\n"
+                            << "4. Указать другое количество дней\n";
+                        int termChoice = readInt("Выбор: ");
+                        int loanDays = 0;
+
+                        switch (termChoice) {
+                        case 1: loanDays = 7; break;
+                        case 2: loanDays = 14; break;
+                        case 3: loanDays = 30; break;
+                        case 4:
+                            loanDays = readInt("Введите количество дней: ");
+                            break;
+                        default:
+                            throw ValidationException("Неверный выбор срока выдачи!");
+                        }
+
+                        service.issueBookByTerm(bookId, readerId, issueDate, loanDays);
+                        std::cout << "\nКнига выдана! Дата возврата рассчитана автоматически: "
+                            << LibraryService::addDaysToDate(issueDate, loanDays) << "\n";
                         system("pause");
                         break;
                     }

@@ -1,4 +1,3 @@
-// LibraryService.h
 #pragma once
 #include <iostream>
 #include <vector>
@@ -19,12 +18,12 @@
 namespace library {
 
     struct BookRequest {
-        int id;
-        int bookId;
-        int readerId;
+        int id = 0;
+        int bookId = 0;
+        int readerId = 0;
         std::string requestDate; // ДД.ММ.ГГГГ
         std::string dueDate;     // желаемая дата возврата ДД.ММ.ГГГГ
-        std::string status;      // PENDING, APPROVED, REJECTED
+        std::string status = "PENDING"; // PENDING, APPROVED, REJECTED
     };
 
     class LibraryService {
@@ -101,6 +100,35 @@ namespace library {
             if (day < 1 || day > maxDay) return false;
 
             return true;
+        }
+
+        static std::string addDaysToDate(const std::string& startDate, int daysToAdd) {
+            if (!isValidDate(startDate)) {
+                throw ValidationException("Некорректный формат даты! Используйте ДД.ММ.ГГГГ.");
+            }
+            if (daysToAdd <= 0) {
+                throw ValidationException("Срок выдачи должен быть больше 0 дней!");
+            }
+
+            int day = std::stoi(startDate.substr(0, 2));
+            int month = std::stoi(startDate.substr(3, 2));
+            int year = std::stoi(startDate.substr(6, 4));
+
+            day += daysToAdd;
+            while (day > daysInMonth(month, year)) {
+                day -= daysInMonth(month, year);
+                month++;
+                if (month > 12) {
+                    month = 1;
+                    year++;
+                }
+            }
+
+            std::ostringstream oss;
+            oss << std::setfill('0') << std::setw(2) << day << "."
+                << std::setfill('0') << std::setw(2) << month << "."
+                << year;
+            return oss.str();
         }
 
         // =========================================================================
@@ -259,14 +287,31 @@ namespace library {
             bookRepo.save();
         }
 
-        void editBook(int id, const Book& newData) {
+        void editBookField(int id, int fieldChoice, const std::string& strValue, bool boolValue = true) {
             auto book = bookRepo.findById(id);
             if (book == nullptr) {
                 throw NotFoundException("Книга с ID " + std::to_string(id) + " не найдена!");
             }
 
-            if (!newData.getTitle().empty()) book->setTitle(newData.getTitle());
-            if (!newData.getAuthor().empty()) book->setAuthor(newData.getAuthor());
+            switch (fieldChoice) {
+            case 1:
+                if (strValue.empty()) throw ValidationException("Название не может быть пустым!");
+                book->setTitle(strValue);
+                break;
+            case 2:
+                if (strValue.empty()) throw ValidationException("Автор не может быть пустым!");
+                book->setAuthor(strValue);
+                break;
+            case 3:
+                if (strValue.empty()) throw ValidationException("Жанр не может быть пустым!");
+                book->setGenre(strValue);
+                break;
+            case 4:
+                book->setAvailable(boolValue);
+                break;
+            default:
+                throw ValidationException("Неверный выбор поля для редактирования!");
+            }
 
             bookRepo.save();
         }
@@ -469,6 +514,11 @@ namespace library {
             Loan loan(maxLoanId + 1, bookId, readerId, issueDate, dueDate);
             loanRepo.add(std::make_shared<Loan>(loan));
             loanRepo.save();
+        }
+
+        void issueBookByTerm(int bookId, int readerId, const std::string& issueDate, int loanDays) {
+            std::string dueDate = addDaysToDate(issueDate, loanDays);
+            issueBook(bookId, readerId, issueDate, dueDate);
         }
 
         void returnBook(int loanId, const std::string& returnDate) {

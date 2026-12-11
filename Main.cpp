@@ -97,7 +97,6 @@ int main() {
 
             int id = service.getNextUserId();
 
-            // Убрали лишний cin.ignore(), чтобы надпись "Имя:" появлялась сразу
             std::cout << "Имя: ";
             std::getline(std::cin, firstName);
 

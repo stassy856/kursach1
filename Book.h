@@ -12,18 +12,16 @@ namespace library {
         std::string title;
         std::string author;
         std::string genre;
-        double deposit;
-        double rentalCost;
         bool available;
 
     public:
         // Конструктор по умолчанию
-        Book() : id(0), deposit(0.0), rentalCost(0.0), available(true) {}
+        Book() : id(0), available(true) {}
 
         Book(int id, const std::string& title, const std::string& author,
             const std::string& genre, double deposit, double cost, bool avail = true)
             : id(id), title(title), author(author), genre(genre),
-            deposit(deposit), rentalCost(cost), available(avail) {
+            available(avail) {
         }
 
         // Геттеры (Инкапсуляция)
@@ -31,14 +29,13 @@ namespace library {
         std::string getTitle() const { return title; }
         std::string getAuthor() const { return author; }
         std::string getGenre() const { return genre; }
-        double getDeposit() const { return deposit; }
-        double getRentalCost() const { return rentalCost; }
         bool isAvailable() const { return available; }
 
         // Сеттеры
         void setAvailable(bool status) { available = status; }
         void setTitle(const std::string& t) { title = t; }
         void setAuthor(const std::string& a) { author = a; }
+        void setGenre(const std::string& g) { genre = g; }
 
         // Дружественные функции для перегрузки операторов ввода/вывода
         friend std::ostream& operator<<(std::ostream& os, const Book& book);
@@ -57,20 +54,17 @@ namespace library {
     // Реализация перегрузки операторов
     inline std::ostream& operator<<(std::ostream& os, const Book& book) {
         os << book.id << ";" << book.title << ";" << book.author << ";"
-            << book.genre << ";" << book.deposit << ";" << book.rentalCost << ";"
-            << (book.available ? 1 : 0);
+            << book.genre << ";" << (book.available ? 1 : 0);
         return os;
     }
 
     inline std::istream& operator>>(std::istream& is, Book& book) {
-        std::string availStr;
         // Читаем через разделитель ';' (текстовый файл)
         char delim;
         is >> book.id >> delim;
         std::getline(is, book.title, ';');
         std::getline(is, book.author, ';');
         std::getline(is, book.genre, ';');
-        is >> book.deposit >> delim >> book.rentalCost >> delim >> book.available;
         return is;
     }
 
