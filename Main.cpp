@@ -97,6 +97,7 @@ int main() {
 
             int id = service.getNextUserId();
 
+
             std::cout << "Èìÿ: ";
             std::getline(std::cin, firstName);
 
