@@ -5,7 +5,7 @@
 
 namespace library {
 
-    class Person {
+    class Person {//создание айди, имя, фамилия
     protected:
         int id;
         std::string firstName;
@@ -19,7 +19,7 @@ namespace library {
         int getId() const { return id; }
         std::string getFirstName() const { return firstName; }
         std::string getLastName() const { return lastName; }
-        virtual void displayInfo() const = 0;
+        virtual void displayInfo() const = 0;//вывод информации
     };
 
     class User : public Person {
@@ -37,12 +37,12 @@ namespace library {
         std::string getPasswordHash() const { return passwordHash; }
         std::string getRole() const { return role; }
 
-        virtual void save(std::ostream& os) const {
+        virtual void save(std::ostream& os) const {//сохранение данные пользователя в поток
             os << id << ";" << role << ";" << firstName << ";" << lastName << ";"
                 << login << ";" << passwordHash;
         }
 
-        virtual void showMenu() const = 0;
+        virtual void showMenu() const = 0;//абстрактный метод меню
     };
 
     class Reader : public User {

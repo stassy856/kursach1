@@ -13,14 +13,14 @@ namespace library {
         int bookId;
         int readerId;
         std::string issueDate;   // ДД.ММ.ГГГГ
-        std::string dueDate;     // планируемая дата возврата (ДД.ММ.ГГГГ)
-        std::string returnDate;  // "0" если ещё не возвращена
+        std::string dueDate;
+        std::string returnDate;  //0-на руках, 1-свободна
         bool returned;
 
     public:
-        Loan() : id(0), bookId(0), readerId(0), returnDate("0"), returned(false) {}
+        Loan() : id(0), bookId(0), readerId(0), returnDate("0"), returned(false) {} //создание пустой записи
 
-        Loan(int id, int bookId, int readerId,
+        Loan(int id, int bookId, int readerId,//запись с данными
             const std::string& issueDate, const std::string& dueDate)
             : id(id), bookId(bookId), readerId(readerId),
             issueDate(issueDate), dueDate(dueDate),
@@ -28,16 +28,16 @@ namespace library {
         }
 
         // Геттеры
-        int getId() const { return id; }
+        int getId() const { return id; }//возвращает айди
         int getBookId() const { return bookId; }
         int getReaderId() const { return readerId; }
         const std::string& getIssueDate() const { return issueDate; }
         const std::string& getDueDate() const { return dueDate; }
         const std::string& getReturnDate() const { return returnDate; }
-        bool isReturned() const { return returned; }
+        bool isReturned() const { return returned; }//проверка возвращена ли книга
 
         // Сеттеры
-        void setReturnDate(const std::string& date) {
+        void setReturnDate(const std::string& date) {//записывает дату возврата и установка статуса
             returnDate = date;
             returned = true;
         }
@@ -65,14 +65,14 @@ namespace library {
         }
 
         // Перегрузка операторов ввода/вывода
-        friend std::ostream& operator<<(std::ostream& os, const Loan& loan) {
+        friend std::ostream& operator<<(std::ostream& os, const Loan& loan) {//записывает выдачу в файл
             os << loan.id << ";" << loan.bookId << ";" << loan.readerId << ";"
                 << loan.issueDate << ";" << loan.dueDate << ";"
                 << loan.returnDate << ";" << (loan.returned ? 1 : 0);
             return os;
         }
 
-        friend std::istream& operator>>(std::istream& is, Loan& loan) {
+        friend std::istream& operator>>(std::istream& is, Loan& loan) {//считывает выдачу из файла
             char delim;
             int retFlag = 0;
             if (!(is >> loan.id >> delim)) return is;
@@ -86,7 +86,7 @@ namespace library {
             return is;
         }
 
-        // Перегрузка сравнения
+        // Перегрузка сравнения по айди
         bool operator<(const Loan& other) const {
             return this->id < other.id;
         }

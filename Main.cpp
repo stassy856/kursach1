@@ -28,8 +28,8 @@ int main() {
     loanRepo.load();
 
     LibraryService service(bookRepo, loanRepo);
-    service.loadUsers();
-    service.loadRequests();
+    service.loadUsers(); //загрузка пользователей
+    service.loadRequests(); //загрузка запросов
 
     bool adminExists = false;
     for (const auto& u : service.getAllUsers()) {
@@ -67,7 +67,7 @@ int main() {
             password = AuthService::readPassword();
 
             try {
-                auto user = service.authenticate(login, password);
+                auto user = service.authenticate(login, password); //проверка логина и пароля
                 std::string role = user->getRole();
 
                 if (choice == 0 && role == "admin") {
@@ -95,7 +95,7 @@ int main() {
             std::cout << "=== РЕГИСТРАЦИЯ ЧИТАТЕЛЯ ===\n\n";
             std::string login, password, firstName, lastName;
 
-            int id = service.getNextUserId();
+            int id = service.getNextUserId();//регистрация читателя
 
 
             std::cout << "Имя: ";
@@ -124,9 +124,9 @@ int main() {
         }
     } while (choice != 4);
 
-    bookRepo.save();
+    bookRepo.save();//сохраняет в репозиторий
     loanRepo.save();
-    service.saveUsers();
+    service.saveUsers();//сохранение в файл
     service.saveRequests();
 
     std::cout << "До свидания!\n";

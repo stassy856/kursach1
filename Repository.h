@@ -1,3 +1,5 @@
+//универсальное хранилище объектов.
+//позвол€ет работать с книгами и выдачами, не дублиру€ код хранени€.
 #pragma once
 #include <vector>
 #include <memory>
@@ -19,6 +21,7 @@ namespace library {
         Repository& operator=(const Repository&) = delete;
 
     public:
+        //возвращает единственный экземпл€р репозитори€
         static Repository<T>& getInstance(const std::string& filename = "") {
             static Repository<T> instance(filename);
             if (!filename.empty()) {
@@ -26,14 +29,14 @@ namespace library {
             }
             return instance;
         }
-
+        //устанавливает им€ файла дл€ хранени€
         void setFilename(const std::string& file) { filename = file; }
 
-        void add(std::shared_ptr<T> item) {
+        void add(std::shared_ptr<T> item) {//добавл€ет обьект
             items.push_back(item);
         }
 
-        bool remove(int id) {
+        bool remove(int id) {//удал€ет обьект по айди
             for (auto it = items.begin(); it != items.end(); ++it) {
                 if ((*it)->getId() == id) {
                     items.erase(it);
@@ -43,7 +46,7 @@ namespace library {
             return false;
         }
 
-        std::shared_ptr<T> findById(int id) {
+        std::shared_ptr<T> findById(int id) {//ищет по айди
             for (size_t i = 0; i < items.size(); ++i) {
                 if (items[i]->getId() == id) {
                     return items[i];
@@ -51,9 +54,9 @@ namespace library {
             }
             return nullptr;
         }
-
+        //возвращение всех обьектов
         const std::vector<std::shared_ptr<T>>& getAll() const { return items; }
-
+        //загрузка из файла
         void load() {
             if (filename.empty()) return;
             std::ifstream file(filename);
@@ -72,7 +75,7 @@ namespace library {
             }
             file.close();
         }
-
+        //сохранение в файл
         void save() const {
             if (filename.empty()) return;
             std::ofstream file(filename, std::ios::trunc);
@@ -85,8 +88,8 @@ namespace library {
             file.close();
         }
 
-        size_t size() const { return items.size(); }
-        void clear() { items.clear(); }
+        size_t size() const { return items.size(); }//возвращает количество обьектов
+        void clear() { items.clear(); }//очищение хранилища
     };
 
 } // namespace library

@@ -251,12 +251,19 @@ namespace library {
         // =========================================================================
         static void librarianMenu(LibraryService& service) {
             std::vector<std::string> items = {
-                "Показать все книги", "Добавить книгу", "Редактировать книгу", "Удалить книгу",
-                "Сортировка книг", "Выдать книгу", "Оформить возврат книги",
-                "Активные выдачи (все)", "Список должников",
+                "Показать все книги",
+                "Добавить книгу",
+                "Редактировать книгу",
+                "Удалить книгу",
+                "Сортировка книг",
+                "Выдать книгу",
+                "Оформить возврат книги",
+                "Активные выдачи (все)",
+                "Список должников",
                 "Запросы на книги",
                 "Экспорт книг в CSV",
                 "Экспорт должников в CSV",
+                "Фильтрация книг по автору и жанру",
                 "Выход"
             };
             int choice;
@@ -283,56 +290,61 @@ namespace library {
                         system("pause");
                         break;
                     }
+
                     case 2: {
                         clearScreen();
                         std::cout << "=== РЕДАКТИРОВАНИЕ КНИГИ ===\n\n";
+
                         printBookTable(Repository<Book>::getInstance().getAll());
                         std::cout << "\n";
 
                         int id = readInt("Введите ID книги: ");
+
                         auto book = Repository<Book>::getInstance().findById(id);
-                        if (book == nullptr) throw NotFoundException("Книга не найдена!");
+
+                        if (book == nullptr) {
+                            throw NotFoundException("Книга не найдена!");
+                        }
 
                         std::cout << "\nТекущие данные книги:\n"
                             << "1. Название: " << book->getTitle() << "\n"
                             << "2. Автор: " << book->getAuthor() << "\n"
-                            << "3. Жанр: " << book->getGenre() << "\n"
-                            << "4. Статус: " << (book->isAvailable() ? "Свободна (1)" : "Выдана (0)") << "\n\n";
+                            << "3. Жанр: " << book->getGenre() << "\n\n";
+
+                        std::cout << "Статус книги изменяется автоматически при выдаче и возврате.\n\n";
 
                         int field = readInt("Выберите номер поля для изменения: ");
-                        std::string strVal = "";
-                        bool boolVal = true;
+
+                        std::string strVal;
 
                         switch (field) {
                         case 1:
                             std::cout << "Новое название: ";
                             std::getline(std::cin, strVal);
                             break;
+
                         case 2:
                             std::cout << "Новый автор: ";
                             std::getline(std::cin, strVal);
                             break;
+
                         case 3:
                             std::cout << "Новый жанр: ";
                             std::getline(std::cin, strVal);
                             break;
-                        case 4: {
-                            int st = readInt("Статус (1 — Свободна, 0 — Выдана): ");
-                            if (st != 0 && st != 1) {
-                                throw ValidationException("Введите 1 или 0!");
-                            }
-                            boolVal = (st == 1);
-                            break;
-                        }
+
                         default:
                             throw ValidationException("Неверный номер поля!");
                         }
 
-                        service.editBookField(id, field, strVal, boolVal);
+                        service.editBookField(id, field, strVal);
+
                         std::cout << "\nПоле книги успешно обновлено!\n";
+
                         system("pause");
                         break;
                     }
+
 
                     case 3: {
                         clearScreen();
@@ -392,7 +404,53 @@ namespace library {
 
                         std::cout << "\n";
                         int bookId = readInt("ID книги: ");
-                        int readerId = readInt("ID читателя: ");
+                        const auto& allUsers = service.getAllUsers();
+
+                        std::string searchQuery;
+                        std::cout << "Введите фамилию, имя или логин читателя: ";
+                        std::getline(std::cin, searchQuery);
+
+                        if (searchQuery.empty()) {
+                            throw ValidationException("Строка поиска не может быть пустой!");
+                        }
+
+                        std::vector<std::shared_ptr<User>> matchingReaders;
+
+                        for (size_t i = 0; i < allUsers.size(); ++i) {
+                            if (allUsers[i]->getRole() != "reader") {
+                                continue;
+                            }
+                            if (allUsers[i]->getLastName().find(searchQuery) != std::string::npos ||
+                                allUsers[i]->getFirstName().find(searchQuery) != std::string::npos ||
+                                allUsers[i]->getLogin().find(searchQuery) != std::string::npos) {
+
+                                matchingReaders.push_back(allUsers[i]);
+                            }
+                        }
+
+                        if (matchingReaders.empty()) {
+                            throw NotFoundException("Читатели по заданному запросу не найдены!");
+                        }
+
+                        std::cout << "\nНАЙДЕННЫЕ ЧИТАТЕЛИ:\n\n";
+
+                        for (size_t i = 0; i < matchingReaders.size(); ++i) {
+                            std::cout << i + 1 << ". "
+                                << matchingReaders[i]->getLastName() << " "
+                                << matchingReaders[i]->getFirstName()
+                                << " (" << matchingReaders[i]->getLogin()
+                                << ", ID: " << matchingReaders[i]->getId()
+                                << ")\n";
+                        }
+
+                        int readerChoice = readInt("\nВыберите номер читателя: ");
+
+                        if (readerChoice < 1 ||
+                            readerChoice > static_cast<int>(matchingReaders.size())) {
+                            throw ValidationException("Неверный номер читателя!");
+                        }
+
+                        int readerId = matchingReaders[readerChoice - 1]->getId();
 
                         std::string issueDate;
                         std::cout << "Дата выдачи (ДД.ММ.ГГГГ): ";
@@ -539,6 +597,61 @@ namespace library {
                         system("pause");
                         break;
                     }
+
+                    case 12: {
+                        clearScreen();
+
+                        std::cout << "=== ФИЛЬТРАЦИЯ КНИГ ===\n\n";
+                        std::cout << "1. По автору\n";
+                        std::cout << "2. По жанру\n\n";
+
+                        int filterChoice = readInt("Выберите способ фильтрации: ");
+
+                        std::string searchValue;
+                        std::vector<std::shared_ptr<Book>> filteredBooks;
+
+                        switch (filterChoice) {
+
+                        case 1:
+                            std::cout << "\nВведите имя или фамилию автора: ";
+                            std::getline(std::cin, searchValue);
+
+                            if (searchValue.empty()) {
+                                throw ValidationException("Строка поиска не может быть пустой!");
+                            }
+
+                            filteredBooks = service.findBooksByAuthor(searchValue);
+                            break;
+
+                        case 2:
+                            std::cout << "\nВведите жанр книги: ";
+                            std::getline(std::cin, searchValue);
+
+                            if (searchValue.empty()) {
+                                throw ValidationException("Строка поиска не может быть пустой!");
+                            }
+
+                            filteredBooks = service.findBooksByGenre(searchValue);
+                            break;
+
+                        default:
+                            throw ValidationException("Неверный способ фильтрации!");
+                        }
+
+                        std::cout << "\nРЕЗУЛЬТАТЫ ПОИСКА:\n\n";
+
+                        if (filteredBooks.empty()) {
+                            std::cout << "Книги по заданному запросу не найдены.\n";
+                        }
+                        else {
+                            printBookTable(filteredBooks);
+                            std::cout << "\nНайдено книг: " << filteredBooks.size() << "\n";
+                        }
+
+                        system("pause");
+                        break;
+                    }
+
                     }
                 }
                 catch (const std::exception& e) {
@@ -547,7 +660,7 @@ namespace library {
                     setColor(15, 0);
                     system("pause");
                 }
-            } while (choice != 12);
+            } while (choice != 13);
         }
 
         // =========================================================================

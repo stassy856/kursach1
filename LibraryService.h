@@ -22,7 +22,7 @@ namespace library {
         int bookId = 0;
         int readerId = 0;
         std::string requestDate; // ДД.ММ.ГГГГ
-        std::string dueDate;     // желаемая дата возврата ДД.ММ.ГГГГ
+        std::string dueDate;
         std::string status = "PENDING"; // PENDING, APPROVED, REJECTED
     };
 
@@ -33,11 +33,11 @@ namespace library {
         std::vector<std::shared_ptr<User>> users;
         std::vector<BookRequest> requests;
 
-        static bool isLeapYear(int year) {
+        static bool isLeapYear(int year) {//проверка на високосный год
             return (year % 4 == 0 && year % 100 != 0) || (year % 400 == 0);
         }
 
-        static int daysInMonth(int month, int year) {
+        static int daysInMonth(int month, int year) {//определяет количество дней в месяцу
             switch (month) {
             case 1: case 3: case 5: case 7: case 8: case 10: case 12:
                 return 31;
@@ -49,7 +49,7 @@ namespace library {
                 return 0;
             }
         }
-
+        //получает текущую дату
         std::string getCurrentDateStr() const {
             std::time_t now = std::time(nullptr);
             std::tm localTm = {};
@@ -64,7 +64,7 @@ namespace library {
                 << (localTm.tm_year + 1900);
             return oss.str();
         }
-
+        //поиск юзера по логину
         std::shared_ptr<User> findUserByLogin(const std::string& login) {
             for (size_t i = 0; i < users.size(); ++i) {
                 if (users[i]->getLogin() == login) {
@@ -78,7 +78,7 @@ namespace library {
         LibraryService(Repository<Book>& br, Repository<Loan>& lr)
             : bookRepo(br), loanRepo(lr) {
         }
-
+        //проверка корректности даты
         static bool isValidDate(const std::string& date) {
             if (date.size() != 10) return false;
             if (date[2] != '.' || date[5] != '.') return false;
@@ -102,6 +102,18 @@ namespace library {
             return true;
         }
 
+        // Это позволяет правильно сравнивать даты.
+        static int dateToNumber(const std::string& date) {
+            int day = std::stoi(date.substr(0, 2));
+            int month = std::stoi(date.substr(3, 2));
+            int year = std::stoi(date.substr(6, 4));
+
+            return year * 10000 + month * 100 + day;
+        }
+
+
+        //прибавляет это кол-во дней к дате
+        //для автоматического рассчета даты возврата 
         static std::string addDaysToDate(const std::string& startDate, int daysToAdd) {
             if (!isValidDate(startDate)) {
                 throw ValidationException("Некорректный формат даты! Используйте ДД.ММ.ГГГГ.");
@@ -135,7 +147,7 @@ namespace library {
         // БЛОК РАБОТЫ С ПОЛЬЗОВАТЕЛЯМИ
         // =========================================================================
 
-        int getNextUserId() const {
+        int getNextUserId() const {//следующий свободный айди
             int maxId = 0;
             for (size_t i = 0; i < users.size(); ++i) {
                 if (users[i]->getId() > maxId) {
@@ -145,7 +157,7 @@ namespace library {
             return maxId + 1;
         }
 
-        std::shared_ptr<User> findUserById(int id) const {
+        std::shared_ptr<User> findUserById(int id) const {//поиск по айди
             for (size_t i = 0; i < users.size(); ++i) {
                 if (users[i]->getId() == id) {
                     return users[i];
@@ -153,7 +165,7 @@ namespace library {
             }
             return nullptr;
         }
-
+        //строка с информацией о читателе
         std::string getReaderDisplayInfo(int readerId) const {
             auto user = findUserById(readerId);
             if (user == nullptr) {
@@ -162,7 +174,7 @@ namespace library {
             return user->getLastName() + " " + user->getFirstName() +
                 " (" + user->getLogin() + ", ID: " + std::to_string(readerId) + ")";
         }
-
+        //сохранение пользователей В файл
         void saveUsers() {
             std::ofstream file("users.txt");
             if (!file.is_open()) throw FileException("users.txt", "не удалось открыть для записи");
@@ -173,7 +185,7 @@ namespace library {
             }
             file.close();
         }
-
+        //загрузка пользователей ИЗ файла
         void loadUsers() {
             std::ifstream file("users.txt");
             if (!file.is_open()) return;
@@ -202,7 +214,7 @@ namespace library {
             }
             file.close();
         }
-
+        //регистрация нового пользователя
         void registerUser(int id, const std::string& first, const std::string& last,
             const std::string& login, const std::string& password,
             const std::string& role = "reader") {
@@ -223,7 +235,7 @@ namespace library {
             }
             saveUsers();
         }
-
+        //удаление по айди
         void deleteUser(int id) {
             if (id == 1) {
                 throw OperationException("Нельзя удалить главного администратора!");
@@ -245,7 +257,7 @@ namespace library {
             }
             throw NotFoundException("Пользователь с таким ID не найден!");
         }
-
+        //проверка логина и пароля
         std::shared_ptr<User> authenticate(const std::string& login, const std::string& password) {
             auto user = findUserByLogin(login);
             if (user != nullptr && AuthService::verifyPassword(password, user->getPasswordHash())) {
@@ -253,14 +265,14 @@ namespace library {
             }
             throw AuthException("Неверный логин или пароль!");
         }
-
+        //возвращает список всех пользователей
         const std::vector<std::shared_ptr<User>>& getAllUsers() const { return users; }
 
         // =========================================================================
         // БЛОК РАБОТЫ С КНИГАМИ
         // =========================================================================
 
-        void addBook(const Book& book) {
+        void addBook(const Book& book) {//добвадение книги
             if (bookRepo.findById(book.getId()) != nullptr) {
                 throw ValidationException("Книга с таким ID уже существует!");
             }
@@ -268,7 +280,7 @@ namespace library {
             bookRepo.save();
         }
 
-        void removeBook(int id) {
+        void removeBook(int id) {//удаление книги
             auto book = bookRepo.findById(id);
             if (book == nullptr) {
                 throw NotFoundException("Книга с ID " + std::to_string(id) + " не найдена!");
@@ -286,36 +298,50 @@ namespace library {
             }
             bookRepo.save();
         }
+        //изменение выбранного поля книги
+        void editBookField(int id, int fieldChoice, const std::string& strValue) {
 
-        void editBookField(int id, int fieldChoice, const std::string& strValue, bool boolValue = true) {
+            // Ищем книгу по указанному ID
             auto book = bookRepo.findById(id);
-            if (book == nullptr) {
-                throw NotFoundException("Книга с ID " + std::to_string(id) + " не найдена!");
-            }
 
+            if (book == nullptr) {
+                throw NotFoundException(
+                    "Книга с ID " + std::to_string(id) + " не найдена!"
+                );
+            }
             switch (fieldChoice) {
+
             case 1:
-                if (strValue.empty()) throw ValidationException("Название не может быть пустым!");
+                if (strValue.empty()) {
+                    throw ValidationException("Название не может быть пустым!");
+                }
                 book->setTitle(strValue);
                 break;
+
             case 2:
-                if (strValue.empty()) throw ValidationException("Автор не может быть пустым!");
+                if (strValue.empty()) {
+                    throw ValidationException("Автор не может быть пустым!");
+                }
                 book->setAuthor(strValue);
                 break;
+
             case 3:
-                if (strValue.empty()) throw ValidationException("Жанр не может быть пустым!");
+                if (strValue.empty()) {
+                    throw ValidationException("Жанр не может быть пустым!");
+                }
                 book->setGenre(strValue);
                 break;
-            case 4:
-                book->setAvailable(boolValue);
-                break;
+
             default:
-                throw ValidationException("Неверный выбор поля для редактирования!");
+                throw ValidationException(
+                    "Неверный выбор поля для редактирования!"
+                );
             }
 
             bookRepo.save();
         }
 
+        //сортировка книг 
         std::vector<std::shared_ptr<Book>> getSortedBooks(int criteria) {
             std::vector<std::shared_ptr<Book>> sorted = bookRepo.getAll();
             if (sorted.size() <= 1) {
@@ -341,7 +367,7 @@ namespace library {
             }
             return sorted;
         }
-
+        //поиск по названию
         std::vector<std::shared_ptr<Book>> findBooksByTitle(const std::string& title) {
             std::vector<std::shared_ptr<Book>> result;
             const auto& allBooks = bookRepo.getAll();
@@ -350,6 +376,34 @@ namespace library {
                     result.push_back(allBooks[i]);
                 }
             }
+            return result;
+        }
+        // Поиск по автору.
+        std::vector<std::shared_ptr<Book>> findBooksByAuthor(const std::string& author) {
+            std::vector<std::shared_ptr<Book>> result;
+
+            const auto& allBooks = bookRepo.getAll();
+
+            for (size_t i = 0; i < allBooks.size(); ++i) {
+                if (allBooks[i]->getAuthor().find(author) != std::string::npos) {
+                    result.push_back(allBooks[i]);
+                }
+            }
+
+            return result;
+        }
+        // Поиск по жанру.
+        std::vector<std::shared_ptr<Book>> findBooksByGenre(const std::string& genre) {
+            std::vector<std::shared_ptr<Book>> result;
+
+            const auto& allBooks = bookRepo.getAll();
+
+            for (size_t i = 0; i < allBooks.size(); ++i) {
+                if (allBooks[i]->getGenre().find(genre) != std::string::npos) {
+                    result.push_back(allBooks[i]);
+                }
+            }
+
             return result;
         }
 
@@ -489,6 +543,13 @@ namespace library {
                 throw ValidationException("Некорректный формат даты! Используйте ДД.ММ.ГГГГ.");
             }
 
+            // Проверяем, что плановая дата возврата позже даты выдачи.
+            if (dateToNumber(dueDate) <= dateToNumber(issueDate)) {
+                throw ValidationException(
+                    "Дата возврата должна быть позже даты выдачи!"
+                );
+            }
+
             auto book = bookRepo.findById(bookId);
             if (book == nullptr) throw NotFoundException("Книга не найдена!");
             if (!book->isAvailable()) throw OperationException("Книга уже выдана!");
@@ -529,6 +590,13 @@ namespace library {
             auto loan = loanRepo.findById(loanId);
             if (loan == nullptr) throw NotFoundException("Выдача не найдена!");
             if (loan->isReturned()) throw OperationException("Книга уже возвращена!");
+
+            // Фактическая дата возврата не может быть раньше даты выдачи.
+            if (dateToNumber(returnDate) < dateToNumber(loan->getIssueDate())) {
+                throw ValidationException(
+                    "Дата возврата не может быть раньше даты выдачи книги!"
+                );
+            }
 
             loan->setReturnDate(returnDate);
             loanRepo.save();

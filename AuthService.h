@@ -12,7 +12,7 @@ namespace library {
 
     class AuthService {
     public:
-        static std::string hashPassword(const std::string& password) {
+        static std::string hashPassword(const std::string& password) {//преобразует пароль в хеш
             std::hash<std::string> hasher;
             size_t h = hasher(password + "library_salt_2026");
             std::stringstream ss;
@@ -25,7 +25,7 @@ namespace library {
             return hashPassword(input) == storedHash;
         }
 
-        // Безопасный ввод пароля со звёздочками (Windows)
+        // Безопасный ввод пароля со звёздочками
         static std::string readPassword() {
             std::string password;
             char ch;
