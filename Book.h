@@ -19,7 +19,7 @@ namespace library {
         Book() : id(0), available(true) {}
 
         Book(int id, const std::string& title, const std::string& author,
-            const std::string& genre, double deposit, double cost, bool avail = true)
+            const std::string& genre, bool avail = true)
             : id(id), title(title), author(author), genre(genre),
             available(avail) {
         }

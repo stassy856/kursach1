@@ -285,7 +285,7 @@ namespace library {
                         std::cout << "Название: "; std::getline(std::cin, title);
                         std::cout << "Автор: "; std::getline(std::cin, author);
                         std::cout << "Жанр: "; std::getline(std::cin, genre);
-                        service.addBook(Book(id, title, author, genre, 0.0, 0.0));
+                        service.addBook(Book(id, title, author, genre));
                         std::cout << "Книга добавлена!\n";
                         system("pause");
                         break;
